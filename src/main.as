@@ -9,6 +9,8 @@ import { PropertyNumber, PropertyString } from "rive/data";
 import { Audio, AudioHandle } from "rive/audio";
 import { Snapshot } from "rive/shared";
 import { AudioParams, StormAudioProcessor } from "./audio";
+import { Font, Text, TextRunStyle } from "rive/text";
+import { Mat2D } from "rive/mat2d";
 
 // Game phases
 const PHASE_TITLE: i32 = 0;
@@ -20,7 +22,6 @@ const PHASE_DAWN: i32 = 3;
 const SYM_DOT: i32 = 0;
 const SYM_DASH: i32 = 1;
 // Hold this long (real seconds) or more = DASH; shorter = DOT.
-const DASH_HOLD: f64 = 0.35;
 
 // Vessel kinds
 const KIND_STEAMER: i32 = 0;
@@ -176,7 +177,28 @@ export class SignalmanGame extends Layout {
     pointerIsDown: bool = false;
     pointerPressAims: bool = false;
     keyShutterDown: bool = false;
+    keyLongDown: bool = false;
     holdSource: i32 = 0; // 1 = pointer, 2 = keyboard
+
+    // Clarity redesign: two labelled buttons instead of tap-vs-hold timing
+    font: Font? = null;
+    label: Text = new Text();
+    labelPaint: Paint = new Paint();
+    shortFlash: f64 = 0.0;
+    longFlash: f64 = 0.0;
+    lastSym: i32 = 0;
+    wrongTimer: f64 = 0.0;
+    wrongExpected: i32 = 0;
+    wrongGot: i32 = 0;
+    beamOnShip: bool = false;
+    lockIdx: i32 = -1;
+    // Guided first ship: 0 = off, 1 = aim, 2 = read, 3 = short, 4 = long, 5 = wrap-up
+    tut: i32 = 0;
+    tutTimer: f64 = 0.0;
+    tutDone: bool = false;
+    bannerText: string = "";
+    bannerGood: bool = true;
+    bannerTimer: f64 = 0.0;
 
     // Feedback & lightning
     feedbackGlow: f64 = 0.0;
@@ -198,6 +220,7 @@ export class SignalmanGame extends Layout {
 
     override init(context: Context): bool {
         this.context = context;
+        this.font = context.font("SansSemiBold");
 
         this.vessels = [new Vessel(), new Vessel()];
 
@@ -363,7 +386,22 @@ export class SignalmanGame extends Layout {
         this.phaseTimer = 0.0;
         this.shutterFlare = 1.0;
         this.triggerShutterAudio();
+        this.tutDone = false;
+        this.tut = 1;
+        this.tutTimer = 0.0;
+        this.wrongTimer = 0.0;
+        this.bannerTimer = 0.0;
         this.loadChapter(1);
+    }
+
+    tutorialActive(): bool {
+        return this.tut >= 1 && this.tut <= 4;
+    }
+
+    showBanner(text: string, good: bool, seconds: f64): void {
+        this.bannerText = text;
+        this.bannerGood = good;
+        this.bannerTimer = seconds;
     }
 
     loadChapter(ch: i32): void {
@@ -404,7 +442,7 @@ export class SignalmanGame extends Layout {
             v0.x = 0.21;
             v0.startX = 0.21;
             v0.y = 0.53;
-            v0.maxDanger = 63.0;
+            v0.maxDanger = 80.0;
             v0.fogFreq = 110.0;
             v0.patLen = 2;
             v0.pat0 = SYM_DOT;
@@ -420,7 +458,7 @@ export class SignalmanGame extends Layout {
             v0.x = 0.77;
             v0.startX = 0.77;
             v0.y = 0.55;
-            v0.maxDanger = 59.0;
+            v0.maxDanger = 76.0;
             v0.fogFreq = 146.8;
             v0.patLen = 3;
             v0.pat0 = SYM_DOT;
@@ -437,7 +475,7 @@ export class SignalmanGame extends Layout {
             v0.x = 0.28;
             v0.startX = 0.28;
             v0.y = 0.51;
-            v0.maxDanger = 53.0;
+            v0.maxDanger = 72.0;
             v0.fogFreq = 123.5;
             v0.patLen = 3;
             v0.pat0 = SYM_DASH;
@@ -455,7 +493,7 @@ export class SignalmanGame extends Layout {
             v0.x = 0.17;
             v0.startX = 0.17;
             v0.y = 0.52;
-            v0.maxDanger = 59.0;
+            v0.maxDanger = 76.0;
             v0.fogFreq = 98.0;
             v0.patLen = 3;
             v0.pat0 = SYM_DOT;
@@ -470,7 +508,7 @@ export class SignalmanGame extends Layout {
             v1.x = 0.83;
             v1.startX = 0.83;
             v1.y = 0.51;
-            v1.maxDanger = 59.0;
+            v1.maxDanger = 76.0;
             v1.fogFreq = 130.8;
             v1.patLen = 2;
             v1.pat0 = SYM_DASH;
@@ -499,24 +537,21 @@ export class SignalmanGame extends Layout {
         return v.pat3;
     }
 
-    beginHold(source: i32): void {
-        if (this.shutterPressed) return;
-        this.ensureAudioStarted();
-        this.shutterPressed = true;
-        this.shutterHoldTime = 0.0;
-        this.holdSource = source;
-        this.triggerShutterAudio();
+    // Which signal button is under a point: 0 = SHORT, 1 = LONG, -1 = none.
+    // Buttons are big, and their hit areas extend to the screen edges.
+    buttonAt(px: f64, py: f64): i32 {
+        if (py < this.height - 150.0) return -1;
+        if (px <= 330.0) return SYM_DOT;
+        if (px >= this.width - 330.0) return SYM_DASH;
+        return -1;
     }
 
-    endHold(source: i32): void {
-        if (!this.shutterPressed) return;
-        // A release from the other input device does not end this hold.
-        if (this.holdSource != 0 && source != this.holdSource) return;
-        this.shutterPressed = false;
-        let held = this.shutterHoldTime;
-        this.shutterHoldTime = 0.0;
-        this.holdSource = 0;
-        this.handleSignalRelease(held);
+    buttonCenterX(sym: i32): f64 {
+        return sym == SYM_DOT ? 172.0 : this.width - 172.0;
+    }
+
+    buttonCenterY(): f64 {
+        return this.height - 76.0;
     }
 
     // Pick the vessel a signal is meant for: the one under the beam, with a
@@ -547,41 +582,67 @@ export class SignalmanGame extends Layout {
         return best;
     }
 
-    handleSignalRelease(holdSeconds: f64): void {
-        let sym = holdSeconds >= DASH_HOLD ? SYM_DASH : SYM_DOT;
+    sendSignal(sym: i32): void {
+        if (this.phase == PHASE_TITLE) {
+            this.startNewGame();
+            return;
+        }
+        if (this.phase == PHASE_DAWN) {
+            if (this.phaseTimer > 1.8) this.startNewGame();
+            return;
+        }
+        this.ensureAudioStarted();
         this.shutterFlare = 1.0;
+        this.lastSym = sym;
+        if (sym == SYM_DOT) this.shortFlash = 1.0;
+        else this.longFlash = 1.0;
         this.triggerShutterAudio();
         this.triggerChimeAudio(sym == SYM_DASH ? 392.0 : 587.33);
 
         if (this.phase != PHASE_PLAYING) return;
+        // Guided first ship: signals do nothing until the player has aimed and read.
+        if (this.tut == 1 || this.tut == 2) return;
 
         let bestVessel = this.findSignalTarget();
-        if (bestVessel != null) {
-            let v = bestVessel;
-            let expected = this.getVesselPatternAt(v, v.matched);
-            this.spawnRing(v.x, v.y, sym == SYM_DASH, true, false);
-            if (sym == expected) {
-                v.matched += 1;
-                this.feedbackGood = true;
-                this.feedbackGlow = 1.0;
-                if (v.matched >= v.patLen) {
-                    v.rescued = true;
-                    this.savedCount += 1;
-                    this.spawnFlare(v.x, v.y - 0.05, true);
-                    this.triggerRescueAudio();
-                    this.triggerFoghornAudio(v.fogFreq * 1.25);
-                    this.checkChapterDone();
-                } else {
-                    this.triggerChimeAudio(sym == SYM_DASH ? 440.0 : 659.25);
+        if (bestVessel == null) return;
+        let v = bestVessel;
+        let expected = this.getVesselPatternAt(v, v.matched);
+        this.spawnRing(v.x, v.y, sym == SYM_DASH, true, false);
+        if (sym == expected) {
+            v.matched += 1;
+            this.feedbackGood = true;
+            this.feedbackGlow = 1.0;
+            this.wrongTimer = 0.0;
+            if (v.matched >= v.patLen) {
+                v.rescued = true;
+                this.savedCount += 1;
+                this.spawnFlare(v.x, v.y - 0.05, true);
+                this.triggerRescueAudio();
+                this.triggerFoghornAudio(v.fogFreq * 1.25);
+                if (this.tut == 4) {
+                    this.tut = 5;
+                    this.tutTimer = 0.0;
+                    this.tutDone = true;
                 }
+                this.showBanner("SHIP SAVED!", true, 2.6);
+                this.checkChapterDone();
             } else {
-                // Forgiving: a wrong symbol does not wipe earlier progress.
-                this.feedbackGood = false;
-                this.feedbackGlow = 1.0;
-                this.triggerChimeAudio(220.0);
+                this.triggerChimeAudio(sym == SYM_DASH ? 440.0 : 659.25);
+                if (this.tut == 3) {
+                    this.tut = 4;
+                    this.tutTimer = 0.0;
+                }
             }
-            this.syncViewModel();
+        } else {
+            // Forgiving: a wrong symbol does not wipe earlier progress.
+            this.feedbackGood = false;
+            this.feedbackGlow = 1.0;
+            this.wrongTimer = 3.2;
+            this.wrongExpected = expected;
+            this.wrongGot = sym;
+            this.triggerChimeAudio(220.0);
         }
+        this.syncViewModel();
     }
 
     checkChapterDone(): void {
@@ -602,9 +663,7 @@ export class SignalmanGame extends Layout {
     syncViewModel(): void {
         let chTitle = "";
         let caption = "";
-        let status = "VESSELS GUIDED: " + this.savedCount.toString() + " OF 5";
-        // Pure ASCII hint so every font renders with zero missing glyph boxes
-        let hint = "CLICK / TAP = DOT   |   HOLD 0.35s = DASH";
+        let status = "SHIPS SAVED: " + this.savedCount.toString() + " OF 5";
 
         if (this.phase == PHASE_TITLE) {
             chTitle = "CAPE WRATH LIGHTHOUSE - 02:14 GMT";
@@ -641,7 +700,7 @@ export class SignalmanGame extends Layout {
             }
         } else {
             chTitle = "CHAPTER V  |  FIRST LIGHT";
-            caption = "The gale breaks into molten gold. Click or press Space to keep watch again.";
+            caption = "The gale breaks into molten gold. Tap to keep watch again.";
         }
 
         let endTitle = "";
@@ -663,13 +722,14 @@ export class SignalmanGame extends Layout {
         if (this.vmChapterTitle != null) this.vmChapterTitle!.value = chTitle;
         if (this.vmStoryCaption != null) this.vmStoryCaption!.value = caption;
         if (this.vmVesselStatus != null) this.vmVesselStatus!.value = status;
-        if (this.vmControlHint != null) this.vmControlHint!.value = hint;
+        if (this.vmControlHint != null) this.vmControlHint!.value = "";
         if (this.vmTitleHeadline != null) this.vmTitleHeadline!.value = "THE LAST SIGNALMAN";
-        if (this.vmTitleSub != null) this.vmTitleSub!.value = "CLICK ANYWHERE OR PRESS SPACE TO IGNITE THE LAMP  |  SOUND ON";
+        if (this.vmTitleSub != null) this.vmTitleSub!.value = "";
         if (this.vmEndingTitle != null) this.vmEndingTitle!.value = endTitle;
         if (this.vmEndingBody != null) this.vmEndingBody!.value = endBody;
         if (this.vmTitleOpacity != null) this.vmTitleOpacity!.value = this.phase == PHASE_TITLE ? this.titleIntroAlpha : 0.0;
-        if (this.vmHudOpacity != null) this.vmHudOpacity!.value = this.phase == PHASE_TITLE ? 0.0 : 1.0;
+        // The small RML HUD text is replaced by large script-drawn text.
+        if (this.vmHudOpacity != null) this.vmHudOpacity!.value = 0.0;
         if (this.vmEndingOpacity != null) this.vmEndingOpacity!.value = this.phase == PHASE_DAWN ? clamp(this.dawnProgress * 1.4, 0.0, 1.0) : 0.0;
     }
 
@@ -715,23 +775,26 @@ export class SignalmanGame extends Layout {
             event.hit();
             return;
         }
-        if (this.phase == PHASE_DAWN && this.phaseTimer > 1.8) {
-            this.startNewGame();
+        if (this.phase == PHASE_DAWN) {
+            if (this.phaseTimer > 1.8) this.startNewGame();
             event.hit();
             return;
         }
 
         this.ensureAudioStarted();
         this.pointerIsDown = true;
-        if (this.isInShutterButton(px, py)) {
+        let b = this.phase == PHASE_PLAYING ? this.buttonAt(px, py) : -1;
+        if (b >= 0) {
+            // A signal button: send SHORT or LONG straight away. Never re-aims.
             this.isDraggingShutterBtn = true;
             this.pointerPressAims = false;
+            this.sendSignal(b);
         } else {
+            // Anywhere else only aims the light. Dragging never sends a signal.
             this.isDraggingShutterBtn = false;
             this.pointerPressAims = this.canAimFrom(px, py);
             if (this.pointerPressAims) this.aimAtPoint(px, py);
         }
-        this.beginHold(1);
         event.hit();
     }
 
@@ -743,11 +806,9 @@ export class SignalmanGame extends Layout {
         this.pointerMovedDist = Math.sqrt(dx * dx + dy * dy);
 
         if (this.phase != PHASE_TITLE && this.phase != PHASE_DAWN) {
-            // Hover aims (desktop). While the brass button is held, never re-aim.
-            // While dragging a press that started in the aim area, follow the drag.
             if (!this.isDraggingShutterBtn) {
                 if (this.pointerIsDown) {
-                    if (this.pointerPressAims && py <= this.height * 0.78) this.aimAtPoint(px, py);
+                    if (this.pointerPressAims && py <= this.height * 0.80) this.aimAtPoint(px, py);
                 } else if (this.canAimFrom(px, py)) {
                     this.aimAtPoint(px, py);
                 }
@@ -757,16 +818,13 @@ export class SignalmanGame extends Layout {
     }
 
     override pointerUp(event: PointerEvent): void {
-        // Release anywhere ends the hold and registers DOT or DASH by real hold time.
         this.pointerIsDown = false;
-        this.endHold(1);
         this.isDraggingShutterBtn = false;
         this.pointerPressAims = false;
         event.hit();
     }
 
     override pointerExit(event: PointerEvent): void {
-        // Do not cancel a hold when the pointer leaves; the release still counts.
         event.hit();
     }
 
@@ -775,23 +833,27 @@ export class SignalmanGame extends Layout {
         let up = event.phase == "up";
         let k = <i32>event.key;
 
-        if (k == 32 || k == 13 || k == 257) {
+        // Space / Z / Enter-on-title = SHORT. X / Enter = LONG.
+        let isShort = k == 32 || k == 90 || k == 122;
+        let isLong = k == 88 || k == 120 || k == 13 || k == 257;
+        if (isShort || isLong) {
             if (down) {
-                if (this.phase == PHASE_TITLE) {
-                    this.startNewGame();
-                    return true;
-                }
-                if (this.phase == PHASE_DAWN && this.phaseTimer > 1.8) {
-                    this.startNewGame();
-                    return true;
-                }
-                if (!this.keyShutterDown) {
-                    this.keyShutterDown = true;
-                    this.beginHold(2);
+                if (this.phase == PHASE_TITLE || this.phase == PHASE_DAWN) {
+                    this.sendSignal(SYM_DOT);
+                } else if (isShort) {
+                    if (!this.keyShutterDown) {
+                        this.keyShutterDown = true;
+                        this.sendSignal(SYM_DOT);
+                    }
+                } else {
+                    if (!this.keyLongDown) {
+                        this.keyLongDown = true;
+                        this.sendSignal(SYM_DASH);
+                    }
                 }
             } else if (up) {
-                this.keyShutterDown = false;
-                this.endHold(2);
+                if (isShort) this.keyShutterDown = false;
+                if (isLong) this.keyLongDown = false;
             }
             return true;
         }
@@ -829,10 +891,56 @@ export class SignalmanGame extends Layout {
         let smooth = 1.0 - Math.exp(-22.0 * dt);
         this.beamAngle += (this.targetBeamAngle - this.beamAngle) * smooth;
 
+        // Auto-help: when the light is close to a calling ship, ease it onto the ship.
+        this.beamOnShip = false;
+        this.lockIdx = -1;
+        if (this.phase == PHASE_PLAYING) {
+            let alx = this.width * 0.5;
+            let aly = this.height * 0.72;
+            let bestDiff = 99.0;
+            for (let i = 0; i < this.vessels.length; i++) {
+                let v = this.vessels[i];
+                if (!(v.active && !v.rescued && !v.lost)) continue;
+                let va = Math.atan2(v.y * this.height - aly, v.x * this.width - alx);
+                let d = va - this.beamAngle;
+                if (Math.abs(d) < Math.abs(bestDiff)) {
+                    bestDiff = d;
+                    this.lockIdx = i;
+                }
+            }
+            if (this.lockIdx >= 0) {
+                let ad = Math.abs(bestDiff);
+                if (ad < 0.20) {
+                    let pull = 1.0 - Math.exp(-7.0 * dt);
+                    this.beamAngle += bestDiff * pull;
+                    this.targetBeamAngle += (this.beamAngle - this.targetBeamAngle) * pull;
+                }
+                if (ad < 0.11) this.beamOnShip = true;
+            }
+        }
+
         if (this.shutterPressed) {
             this.shutterHoldTime += dt;
         }
         this.shutterFlare = Math.max(0.0, this.shutterFlare - dt * 2.4);
+        this.shortFlash = Math.max(0.0, this.shortFlash - dt * 3.0);
+        this.longFlash = Math.max(0.0, this.longFlash - dt * 3.0);
+        this.wrongTimer = Math.max(0.0, this.wrongTimer - dt);
+        this.bannerTimer = Math.max(0.0, this.bannerTimer - dt);
+        this.tutTimer += dt;
+
+        // Guided first ship: AIM -> READ once the light rests on SS Alderney.
+        if (this.tut == 1 && this.phase == PHASE_PLAYING && this.beamOnShip) {
+            this.tut = 2;
+            this.tutTimer = 0.0;
+            this.showBanner("GOT IT!", true, 1.6);
+            this.triggerChimeAudio(659.25);
+        } else if (this.tut == 2 && this.tutTimer > 3.4) {
+            this.tut = 3;
+            this.tutTimer = 0.0;
+        } else if (this.tut == 5 && this.tutTimer > 4.6) {
+            this.tut = 0;
+        }
         this.feedbackGlow = Math.max(0.0, this.feedbackGlow - dt * 2.2);
 
         // Lightning & thunder sync
@@ -906,7 +1014,8 @@ export class SignalmanGame extends Layout {
             v.illumination = lerp(v.illumination, targetIllum, clamp(dt * 12.0, 0.0, 1.0));
 
             if (this.phase == PHASE_PLAYING && !v.rescued && !v.lost) {
-                v.dangerTimer += dt;
+                // No timer pressure while the first ship is being taught.
+                if (!this.tutorialActive()) v.dangerTimer += dt;
                 let driftDir = v.startX < 0.5 ? 1.0 : -1.0;
                 v.x = clamp(v.startX + driftDir * (v.dangerTimer / v.maxDanger) * 0.07, 0.11, 0.89);
 
@@ -935,6 +1044,7 @@ export class SignalmanGame extends Layout {
                     this.spawnRing(v.x, v.y, true, false, true);
                     this.lightningFlash = 0.75;
                     this.lightningX = v.x;
+                    this.showBanner("LOST ON THE REEF", false, 2.6);
                     if (this.audioStarted) this.triggerThunderAudio();
                     this.checkChapterDone();
                 }
@@ -948,7 +1058,8 @@ export class SignalmanGame extends Layout {
         }
 
         // Chapter clear transition
-        if (this.phase == PHASE_CHAPTER_CLEAR && this.phaseTimer >= 2.6) {
+        let clearWait = (this.tut == 5) ? 5.0 : 3.0;
+        if (this.phase == PHASE_CHAPTER_CLEAR && this.phaseTimer >= clearWait) {
             this.loadChapter(this.chapter + 1);
         }
 
@@ -1131,36 +1242,421 @@ export class SignalmanGame extends Layout {
             this.drawCircle(renderer, vx, vy - 42, 4.0, mastCol);
         }
 
-        // Diegetic signal pattern pips floating above the vessel
-        if (this.phase == PHASE_PLAYING && !v.rescued && !v.lost) {
-            let pipVis = clamp(0.80 + v.illumination * 0.20, 0.0, 1.0);
-            let pipY = vy - 64.0;
-            let totalW = (<f64>v.patLen - 1.0) * 30.0;
-            let startX = vx - totalW * 0.5;
-            // Dark backing keeps the pattern readable during lightning and beam flashes
-            let backW = Math.max(totalW + 32.0, 74.0);
-            this.drawRect(renderer, vx - backW * 0.5, pipY - 13.0, backW, 35.0, Color.rgba(120, 105, 78, 230));
-            this.drawRect(renderer, vx - backW * 0.5 + 1.5, pipY - 11.5, backW - 3.0, 32.0, Color.rgba(4, 8, 16, 240));
-            for (let i = 0; i < v.patLen; i++) {
-                let sym = this.getVesselPatternAt(v, i);
-                let px = startX + <f64>i * 30.0;
-                let done = i < v.matched;
-                let nextUp = i == v.matched;
-                let col = done
-                    ? Color.rgba(120, 248, 188, 250)
-                    : (nextUp ? Color.rgba(255, 218, 118, <i32>(250.0 * pipVis)) : Color.rgba(175, 208, 238, <i32>(175.0 * pipVis)));
-                if (sym == SYM_DOT) {
-                    this.drawCircle(renderer, px, pipY, nextUp ? 6.5 : 5.2, col);
+    }
+
+
+    // ---------- Clarity UI ----------
+
+    // Draw text with its top-left at (x, y). align: 0 left, 1 centre, 2 right (x is the anchor).
+    drawLabel(renderer: Renderer, text: string, x: f64, y: f64, size: f64, color: Color, align: i32 = 0): f64 {
+        let f = this.font;
+        if (f == null || text.length == 0) return 0.0;
+        let style = new TextRunStyle(f);
+        style.size = <f32>size;
+        this.labelPaint.color = color;
+        this.labelPaint.style = PaintStyle.fill;
+        style.paint = this.labelPaint;
+        this.label.clear();
+        this.label.append(text, style);
+        let b = this.label.bounds();
+        let tw = <f64>(b.v1.x - b.v0.x);
+        let dx = x;
+        if (align == 1) dx = x - tw * 0.5;
+        if (align == 2) dx = x - tw;
+        renderer.save();
+        renderer.transform(Mat2D.withTranslation(<f32>(dx - <f64>b.v0.x), <f32>y));
+        this.label.draw(renderer);
+        renderer.restore();
+        return tw;
+    }
+
+    labelWidth(text: string, size: f64): f64 {
+        let f = this.font;
+        if (f == null) return 0.0;
+        let style = new TextRunStyle(f);
+        style.size = <f32>size;
+        this.label.clear();
+        this.label.append(text, style);
+        let b = this.label.bounds();
+        return <f64>(b.v1.x - b.v0.x);
+    }
+
+    drawRoundRect(renderer: Renderer, x: f64, y: f64, w: f64, h: f64, r: f64, color: Color, stroke: bool = false, thick: f32 = 3.0): void {
+        let sl = this.nextSlot();
+        let rr = Math.min(r, Math.min(w, h) * 0.5);
+        let k = 0.5523 * rr;
+        sl.path.moveTo(Vector.xy(<f32>(x + rr), <f32>y));
+        sl.path.lineTo(Vector.xy(<f32>(x + w - rr), <f32>y));
+        sl.path.cubicTo(Vector.xy(<f32>(x + w - rr + k), <f32>y), Vector.xy(<f32>(x + w), <f32>(y + rr - k)), Vector.xy(<f32>(x + w), <f32>(y + rr)));
+        sl.path.lineTo(Vector.xy(<f32>(x + w), <f32>(y + h - rr)));
+        sl.path.cubicTo(Vector.xy(<f32>(x + w), <f32>(y + h - rr + k)), Vector.xy(<f32>(x + w - rr + k), <f32>(y + h)), Vector.xy(<f32>(x + w - rr), <f32>(y + h)));
+        sl.path.lineTo(Vector.xy(<f32>(x + rr), <f32>(y + h)));
+        sl.path.cubicTo(Vector.xy(<f32>(x + rr - k), <f32>(y + h)), Vector.xy(<f32>x, <f32>(y + h - rr + k)), Vector.xy(<f32>x, <f32>(y + h - rr)));
+        sl.path.lineTo(Vector.xy(<f32>x, <f32>(y + rr)));
+        sl.path.cubicTo(Vector.xy(<f32>x, <f32>(y + rr - k)), Vector.xy(<f32>(x + rr - k), <f32>y), Vector.xy(<f32>(x + rr), <f32>y));
+        sl.path.close();
+        sl.paint.color = color;
+        sl.paint.style = stroke ? PaintStyle.stroke : PaintStyle.fill;
+        sl.paint.thickness = thick;
+        renderer.drawPath(sl.path, sl.paint);
+    }
+
+    // A SHORT symbol (filled circle) or LONG symbol (rounded bar), centred at (cx, cy).
+    drawSymbol(renderer: Renderer, sym: i32, cx: f64, cy: f64, size: f64, color: Color): void {
+        if (sym == SYM_DOT) {
+            this.drawCircle(renderer, cx, cy, size * 0.5, color);
+        } else {
+            this.drawRoundRect(renderer, cx - size * 1.15, cy - size * 0.36, size * 2.3, size * 0.72, size * 0.36, color);
+        }
+    }
+
+    drawTick(renderer: Renderer, cx: f64, cy: f64, size: f64, color: Color): void {
+        let sl = this.nextSlot();
+        sl.path.moveTo(Vector.xy(<f32>(cx - size * 0.5), <f32>cy));
+        sl.path.lineTo(Vector.xy(<f32>(cx - size * 0.12), <f32>(cy + size * 0.38)));
+        sl.path.lineTo(Vector.xy(<f32>(cx + size * 0.55), <f32>(cy - size * 0.42)));
+        sl.paint.color = color;
+        sl.paint.style = PaintStyle.stroke;
+        sl.paint.thickness = <f32>(size * 0.22);
+        renderer.drawPath(sl.path, sl.paint);
+    }
+
+    // Arrow with its tip at (tx, ty), pointing in direction angle.
+    drawArrow(renderer: Renderer, tx: f64, ty: f64, angle: f64, len: f64, color: Color): void {
+        let cx = Math.cos(angle);
+        let cy = Math.sin(angle);
+        let bx = tx - cx * len;
+        let by = ty - cy * len;
+        let head = len * 0.42;
+        let sl = this.nextSlot();
+        sl.path.moveTo(Vector.xy(<f32>bx, <f32>by));
+        sl.path.lineTo(Vector.xy(<f32>(tx - cx * head * 0.8), <f32>(ty - cy * head * 0.8)));
+        sl.paint.color = Color.rgba(4, 8, 16, 220);
+        sl.paint.style = PaintStyle.stroke;
+        sl.paint.thickness = <f32>(len * 0.26);
+        renderer.drawPath(sl.path, sl.paint);
+        let s2 = this.nextSlot();
+        s2.path.moveTo(Vector.xy(<f32>bx, <f32>by));
+        s2.path.lineTo(Vector.xy(<f32>(tx - cx * head * 0.8), <f32>(ty - cy * head * 0.8)));
+        s2.paint.color = color;
+        s2.paint.style = PaintStyle.stroke;
+        s2.paint.thickness = <f32>(len * 0.15);
+        renderer.drawPath(s2.path, s2.paint);
+        let s3 = this.nextSlot();
+        s3.path.moveTo(Vector.xy(<f32>tx, <f32>ty));
+        s3.path.lineTo(Vector.xy(<f32>(tx - cx * head - cy * head * 0.62), <f32>(ty - cy * head + cx * head * 0.62)));
+        s3.path.lineTo(Vector.xy(<f32>(tx - cx * head + cy * head * 0.62), <f32>(ty - cy * head - cx * head * 0.62)));
+        s3.path.close();
+        s3.paint.color = color;
+        renderer.drawPath(s3.path, s3.paint);
+    }
+
+    symWord(sym: i32): string {
+        return sym == SYM_DOT ? "DOT" : "DASH";
+    }
+
+    // The ship the player is working on: the one under the light, else the nearest calling one.
+    focusVessel(): Vessel? {
+        let t = this.findSignalTarget();
+        if (t != null) return t;
+        if (this.lockIdx >= 0 && this.lockIdx < this.vessels.length) {
+            let v = this.vessels[this.lockIdx];
+            if (v.active && !v.rescued && !v.lost) return v;
+        }
+        for (let i = 0; i < this.vessels.length; i++) {
+            let v = this.vessels[i];
+            if (v.active && !v.rescued && !v.lost) return v;
+        }
+        return null;
+    }
+
+    patternWords(v: Vessel): string {
+        let out = "";
+        for (let i = 0; i < v.patLen; i++) {
+            if (i > 0) out += (i == v.patLen - 1) ? " then " : ", ";
+            out += this.symWord(this.getVesselPatternAt(v, i));
+        }
+        return out;
+    }
+
+    remainingWords(v: Vessel): string {
+        let out = "";
+        for (let i = v.matched; i < v.patLen; i++) {
+            if (i > v.matched) out += ", ";
+            out += this.symWord(this.getVesselPatternAt(v, i));
+        }
+        return out;
+    }
+
+    formatClock(secs: f64): string {
+        let t = <i32>Math.ceil(Math.max(0.0, secs));
+        let m = t / 60;
+        let r = t % 60;
+        return m.toString() + ":" + (r < 10 ? "0" : "") + r.toString();
+    }
+
+    drawClarityUi(renderer: Renderer): void {
+        let w = this.width;
+        let h = this.height;
+        let pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 4.2);
+
+        if (this.phase == PHASE_TITLE) {
+            // Big plain-language start prompt under the title card.
+            let msg = "TAP ANYWHERE TO START";
+            let tw = this.labelWidth(msg, 40.0);
+            this.drawRoundRect(renderer, w * 0.5 - tw * 0.5 - 34.0, 372.0, tw + 68.0, 70.0, 18.0, Color.rgba(4, 8, 16, <i32>(190.0 + 50.0 * pulse)));
+            this.drawLabel(renderer, msg, w * 0.5, 384.0, 40.0, Color.rgba(255, 236, 180, 255), 1);
+            let sub = "Guide ships safely past the reef with your lighthouse";
+            let sw = this.labelWidth(sub, 30.0);
+            this.drawRoundRect(renderer, w * 0.5 - sw * 0.5 - 22.0, 456.0, sw + 44.0, 50.0, 14.0, Color.rgba(4, 8, 16, 200));
+            this.drawLabel(renderer, sub, w * 0.5, 464.0, 30.0, Color.rgba(235, 242, 252, 255), 1);
+            this.drawLabel(renderer, "Sound on", w - 28.0, 20.0, 24.0, Color.rgba(244, 208, 132, 230), 2);
+            return;
+        }
+
+        // ---- Top band: chapter + ships saved, the goal, and the current prompt ----
+        let band = this.nextSlot();
+        band.path.moveTo(Vector.xy(0, 0));
+        band.path.lineTo(Vector.xy(<f32>w, 0));
+        band.path.lineTo(Vector.xy(<f32>w, 150.0));
+        band.path.lineTo(Vector.xy(0, 150.0));
+        band.path.close();
+        band.paint.gradient = Gradient.linear(
+            Vector.xy(0, 0),
+            Vector.xy(0, 150.0),
+            [
+                GradientStop(0.0, Color.rgba(3, 6, 12, 246)),
+                GradientStop(0.86, Color.rgba(3, 6, 12, 236)),
+                GradientStop(1.0, Color.rgba(3, 6, 12, 0)),
+            ],
+        );
+        renderer.drawPath(band.path, band.paint);
+
+        let chName = "";
+        if (this.phase == PHASE_DAWN) chName = "CHAPTER V  -  DAWN";
+        else if (this.chapter == 1) chName = this.tutorialActive() ? "CHAPTER I  -  FIRST SHIP" : "CHAPTER I  -  SS ALDERNEY";
+        else if (this.chapter == 2) chName = "CHAPTER II  -  THE SINGING POD";
+        else if (this.chapter == 3) chName = "CHAPTER III  -  BLACK GULL";
+        else chName = "CHAPTER IV  -  THE SPLIT HORIZON";
+        this.drawLabel(renderer, chName, 28.0, 8.0, 24.0, Color.rgba(214, 196, 150, 255));
+        this.drawLabel(renderer, "SHIPS SAVED: " + this.savedCount.toString() + " OF 5", w - 28.0, 8.0, 24.0, Color.rgba(244, 208, 132, 255), 2);
+
+        let goal = "GOAL: Point your light at a ship, then copy its DOT and DASH signal";
+        if (this.phase == PHASE_DAWN) goal = "The storm is over. See how many ships you saved.";
+        this.drawLabel(renderer, goal, w * 0.5, 38.0, 32.0, Color.rgba(255, 244, 214, 255), 1);
+
+        let fv = this.focusVessel();
+        let prompt = "";
+        let promptCol = Color.rgba(255, 255, 255, 255);
+        if (this.phase == PHASE_PLAYING) {
+            if (this.tut == 1) {
+                prompt = "STEP 1: Drag your finger across the sea to point the light at the ship";
+                promptCol = Color.rgba(255, 226, 140, 255);
+            } else if (this.tut == 2) {
+                prompt = fv != null ? ("Ships talk in Morse code. This ship calls: " + this.patternWords(fv) + ". Copy it.") : "STEP 2";
+                promptCol = Color.rgba(255, 226, 140, 255);
+            } else if (this.wrongTimer > 0.0) {
+                prompt = "That was " + this.symWord(this.wrongGot) + " - the ship needs " + this.symWord(this.wrongExpected) + ". Try again.";
+                promptCol = Color.rgba(255, 128, 112, 255);
+            } else if (this.tut == 3) {
+                prompt = "STEP 3: Press the DOT button";
+                promptCol = Color.rgba(255, 226, 140, 255);
+            } else if (this.tut == 4) {
+                prompt = "STEP 4: Now press the DASH button";
+                promptCol = Color.rgba(255, 226, 140, 255);
+            } else if (fv != null && !this.beamOnShip) {
+                prompt = this.chapter == 4 ? "Find a ship - drag the light across the sea" : "Find the ship - drag the light across the sea";
+                promptCol = Color.rgba(190, 226, 255, 255);
+            } else if (fv != null) {
+                prompt = "Now copy: " + this.remainingWords(fv);
+                promptCol = Color.rgba(160, 255, 205, 255);
+            }
+        } else if (this.phase == PHASE_CHAPTER_CLEAR) {
+            if (this.tut == 5) {
+                prompt = "Save as many ships as you can before they hit the reef. 5 ships, 3 endings.";
+                promptCol = Color.rgba(255, 226, 140, 255);
+            } else {
+                let anyLost = false;
+                for (let i = 0; i < this.vessels.length; i++) {
+                    if (this.vessels[i].active && this.vessels[i].lost) anyLost = true;
+                }
+                prompt = anyLost ? "Next chapter coming up..." : "Well done! Next chapter coming up...";
+            }
+        } else if (this.phase == PHASE_DAWN) {
+            prompt = this.phaseTimer > 1.8 ? "Tap anywhere to play again" : "";
+        }
+        let pSize = 36.0;
+        let pW = this.labelWidth(prompt, pSize);
+        if (pW > w - 48.0) pSize = pSize * (w - 48.0) / pW;
+        this.drawLabel(renderer, prompt, w * 0.5, 86.0, pSize, promptCol, 1);
+
+        // ---- Per-ship: code plate, danger bar, help arrow ----
+        if (this.phase == PHASE_PLAYING || this.phase == PHASE_CHAPTER_CLEAR) {
+            for (let i = 0; i < this.vessels.length; i++) {
+                let v = this.vessels[i];
+                if (!v.active) continue;
+                let vx = v.x * w;
+                let bob = Math.sin(this.elapsed * 2.4 + v.startX * 12.0) * 4.2;
+                let vy = v.y * h + bob;
+                if (v.rescued) {
+                    if (v.sailAway < 3.0) this.drawLabel(renderer, "SAVED!", vx, vy - 120.0, 34.0, Color.rgba(140, 255, 200, 255), 1);
+                    continue;
+                }
+                if (v.lost) {
+                    this.drawLabel(renderer, "LOST", vx, vy - 110.0, 32.0, Color.rgba(255, 110, 96, 255), 1);
+                    continue;
+                }
+                if (this.phase != PHASE_PLAYING) continue;
+
+                // Code plate above the ship
+                let gap = 50.0;
+                let totalW = (<f64>v.patLen - 1.0) * gap;
+                let plateW = Math.max(totalW + 64.0, 150.0);
+                let plateTop = vy - 150.0;
+                let plateH = 50.0;
+                let highlight = this.tut == 2;
+                if (highlight) {
+                    this.drawRoundRect(renderer, vx - plateW * 0.5 - 7.0 - 4.0 * pulse, plateTop - 7.0 - 4.0 * pulse, plateW + 14.0 + 8.0 * pulse, plateH + 14.0 + 8.0 * pulse, 16.0, Color.rgba(255, 214, 110, <i32>(120.0 + 120.0 * pulse)), true, 5.0);
+                }
+                this.drawRoundRect(renderer, vx - plateW * 0.5, plateTop, plateW, plateH, 12.0, Color.rgba(3, 6, 12, 240));
+                this.drawRoundRect(renderer, vx - plateW * 0.5, plateTop, plateW, plateH, 12.0, Color.rgba(236, 206, 140, 235), true, 3.0);
+                let cy = plateTop + plateH * 0.5;
+                for (let k = 0; k < v.patLen; k++) {
+                    let sym = this.getVesselPatternAt(v, k);
+                    let px = vx - totalW * 0.5 + <f64>k * gap;
+                    if (k < v.matched) {
+                        this.drawSymbol(renderer, sym, px, cy, 24.0, Color.rgba(110, 240, 180, 255));
+                        this.drawTick(renderer, px + 16.0, plateTop + 10.0, 16.0, Color.rgba(110, 240, 180, 255));
+                    } else if (k == v.matched) {
+                        this.drawCircle(renderer, px, cy, 22.0 + 3.0 * pulse, Color.rgba(255, 214, 110, <i32>(90.0 + 90.0 * pulse)));
+                        this.drawSymbol(renderer, sym, px, cy, 30.0, Color.rgba(255, 236, 170, 255));
+                    } else {
+                        this.drawSymbol(renderer, sym, px, cy, 24.0, Color.rgba(190, 214, 240, 235));
+                    }
+                }
+
+                // Danger bar: "Reef in 0:42"
+                let barTop = plateTop + plateH + 8.0;
+                let barW = Math.max(plateW, 190.0);
+                this.drawRoundRect(renderer, vx - barW * 0.5, barTop, barW, 34.0, 9.0, Color.rgba(3, 6, 12, 232));
+                if (this.tutorialActive()) {
+                    this.drawLabel(renderer, "Practice - no time limit", vx, barTop + 3.0, 22.0, Color.rgba(190, 226, 255, 255), 1);
                 } else {
-                    this.drawRect(renderer, px - 11.0, pipY - 3.6, 22.0, 7.2, col);
+                    let left = Math.max(0.0, v.maxDanger - v.dangerTimer);
+                    let frac = clamp(left / v.maxDanger, 0.0, 1.0);
+                    let col = frac < 0.3 ? Color.rgba(255, 96, 84, 255) : Color.rgba(248, 202, 110, 255);
+                    this.drawRoundRect(renderer, vx - barW * 0.5 + 4.0, barTop + 26.0, (barW - 8.0) * frac, 5.0, 2.5, col);
+                    this.drawLabel(renderer, "Reef in " + this.formatClock(left), vx, barTop + 1.0, 22.0, col, 1);
+                }
+
+                // Help arrow when this ship is not lit
+                let isFocus = this.lockIdx == i;
+                if (isFocus && !this.beamOnShip && v.illumination < 0.5 && this.tut != 1) {
+                    let lx = w * 0.5;
+                    let ly = h * 0.72;
+                    let toShip = Math.atan2(vy - ly, vx - lx);
+                    let side = toShip < this.beamAngle ? -1.0 : 1.0; // -1 ship is left of beam
+                    let bobA = Math.sin(this.elapsed * 5.0) * 10.0;
+                    let ax = vx - side * (plateW * 0.5 + 70.0 + bobA);
+                    let ay = cy;
+                    // arrow points toward the ship (opposite of side)
+                    let ang = side < 0.0 ? 3.14159265 : 0.0;
+                    this.drawArrow(renderer, ax - side * 0.0, ay, ang, 64.0, Color.rgba(255, 226, 140, 255));
+                    let word = "SHIP";
+                    this.drawLabel(renderer, word, ax + side * 40.0, ay - 52.0, 24.0, Color.rgba(255, 236, 180, 255), 1);
                 }
             }
+        }
 
-            let remain = clamp(1.0 - (v.dangerTimer / v.maxDanger), 0.0, 1.0);
-            let barW = 58.0;
-            this.drawRect(renderer, vx - barW * 0.5, pipY + 13.0, barW, 3.5, Color.rgba(255, 255, 255, 48));
-            let urgCol = remain < 0.3 ? Color.rgba(255, 92, 82, 235) : Color.rgba(248, 202, 110, 205);
-            this.drawRect(renderer, vx - barW * 0.5, pipY + 13.0, barW * remain, 3.5, urgCol);
+        // ---- Bottom: SHORT button, code strip, LONG button ----
+        if (this.phase == PHASE_PLAYING || this.phase == PHASE_CHAPTER_CLEAR) {
+            let by = this.buttonCenterY();
+            for (let b = 0; b < 2; b++) {
+                let cx = this.buttonCenterX(b);
+                let flash = b == SYM_DOT ? this.shortFlash : this.longFlash;
+                let want = false;
+                if (this.phase == PHASE_PLAYING && fv != null && this.beamOnShip) {
+                    want = this.getVesselPatternAt(fv, fv.matched) == b;
+                }
+                if (this.tut == 1 || this.tut == 2) want = false;
+                if (this.tut == 3) want = b == SYM_DOT;
+                if (this.tut == 4) want = b == SYM_DASH;
+                let bw = 290.0;
+                let bh = 124.0;
+                let x0 = cx - bw * 0.5;
+                let y0 = by - bh * 0.5;
+                if (want) {
+                    let g = 6.0 + 8.0 * pulse;
+                    this.drawRoundRect(renderer, x0 - g, y0 - g, bw + 2.0 * g, bh + 2.0 * g, 26.0, Color.rgba(255, 214, 110, <i32>(110.0 + 130.0 * pulse)), true, 6.0);
+                }
+                let fill = flash > 0.05 ? Color.rgba(255, 226, 140, 255) : Color.rgba(16, 24, 40, 246);
+                this.drawRoundRect(renderer, x0, y0, bw, bh, 22.0, fill);
+                this.drawRoundRect(renderer, x0, y0, bw, bh, 22.0, Color.rgba(226, 184, 104, 255), true, 4.0);
+                let ink = flash > 0.05 ? Color.rgba(20, 24, 34, 255) : Color.rgba(255, 240, 205, 255);
+                this.drawSymbol(renderer, b, cx, by - 22.0, 40.0, ink);
+                this.drawLabel(renderer, b == SYM_DOT ? "DOT" : "DASH", cx, by + 8.0, 40.0, ink, 1);
+            }
+
+            // Code strip in the bottom centre
+            let sx = w * 0.5;
+            let sy = h - 78.0;
+            let stripW = 470.0;
+            let stripH = 128.0;
+            this.drawRoundRect(renderer, sx - stripW * 0.5, sy - stripH * 0.5, stripW, stripH, 18.0, Color.rgba(3, 6, 12, 238));
+            this.drawRoundRect(renderer, sx - stripW * 0.5, sy - stripH * 0.5, stripW, stripH, 18.0, Color.rgba(150, 130, 90, 220), true, 2.5);
+            if (this.phase == PHASE_PLAYING && fv != null) {
+                let head = this.beamOnShip ? (fv.name + " IS CALLING:") : "POINT YOUR LIGHT AT A SHIP";
+                this.drawLabel(renderer, head, sx, sy - stripH * 0.5 + 8.0, 24.0, Color.rgba(214, 226, 244, 255), 1);
+                let gap = 92.0;
+                let totalW = (<f64>fv.patLen - 1.0) * gap;
+                let rowY = sy + 16.0;
+                for (let k = 0; k < fv.patLen; k++) {
+                    let sym = this.getVesselPatternAt(fv, k);
+                    let px = sx - totalW * 0.5 + <f64>k * gap;
+                    if (k < fv.matched) {
+                        this.drawSymbol(renderer, sym, px, rowY - 8.0, 34.0, Color.rgba(110, 240, 180, 255));
+                        this.drawTick(renderer, px, rowY + 30.0, 22.0, Color.rgba(110, 240, 180, 255));
+                    } else if (k == fv.matched) {
+                        this.drawRoundRect(renderer, px - 42.0, rowY - 36.0, 84.0, 58.0, 12.0, Color.rgba(255, 214, 110, <i32>(50.0 + 60.0 * pulse)));
+                        this.drawRoundRect(renderer, px - 42.0, rowY - 36.0, 84.0, 58.0, 12.0, Color.rgba(255, 224, 140, 255), true, 3.5);
+                        this.drawSymbol(renderer, sym, px, rowY - 8.0, 40.0, Color.rgba(255, 240, 190, 255));
+                        this.drawLabel(renderer, this.symWord(sym), px, rowY + 22.0, 20.0, Color.rgba(255, 230, 160, 255), 1);
+                    } else {
+                        this.drawSymbol(renderer, sym, px, rowY - 8.0, 34.0, Color.rgba(186, 208, 234, 240));
+                        this.drawLabel(renderer, this.symWord(sym), px, rowY + 22.0, 20.0, Color.rgba(186, 208, 234, 220), 1);
+                    }
+                }
+            } else {
+                this.drawLabel(renderer, "DOT = a short flash", sx, sy - 40.0, 24.0, Color.rgba(214, 226, 244, 255), 1);
+                this.drawLabel(renderer, "DASH = a long flash", sx, sy - 4.0, 24.0, Color.rgba(214, 226, 244, 255), 1);
+            }
+        }
+
+        // ---- Tutorial AIM: big pulsing arrow toward the ship ----
+        if (this.tut == 1 && this.phase == PHASE_PLAYING) {
+            let v = this.vessels[0];
+            let vx = v.x * w;
+            let vy = v.y * h;
+            let bobA = Math.sin(this.elapsed * 5.0) * 12.0;
+            this.drawArrow(renderer, vx + 120.0 + bobA, vy + 70.0, 3.14159265, 110.0, Color.rgba(255, 226, 140, 255));
+            let msg = "Drag to point the light at the ship";
+            let tw = this.labelWidth(msg, 38.0);
+            let mx = vx + 250.0 + tw * 0.5;
+            this.drawRoundRect(renderer, mx - tw * 0.5 - 20.0, vy + 44.0, tw + 40.0, 58.0, 14.0, Color.rgba(3, 6, 12, 230));
+            this.drawLabel(renderer, msg, mx, vy + 52.0, 38.0, Color.rgba(255, 236, 180, 255), 1);
+        }
+
+        // ---- Banners ----
+        if (this.bannerTimer > 0.0 && this.phase != PHASE_TITLE) {
+            let txt = this.bannerText;
+            let size = 64.0;
+            let tw = this.labelWidth(txt, size);
+            let a = <i32>(clamp(this.bannerTimer * 2.0, 0.0, 1.0) * 255.0);
+            let cyb = 250.0;
+            this.drawRoundRect(renderer, w * 0.5 - tw * 0.5 - 44.0, cyb - 52.0, tw + 88.0, 104.0, 20.0, Color.rgba(3, 6, 12, <i32>(<f64>a * 0.9)));
+            let col = this.bannerGood ? Color.rgba(140, 255, 200, a) : Color.rgba(255, 110, 96, a);
+            this.drawRoundRect(renderer, w * 0.5 - tw * 0.5 - 44.0, cyb - 52.0, tw + 88.0, 104.0, 20.0, col, true, 4.0);
+            this.drawLabel(renderer, txt, w * 0.5, cyb - 40.0, size, col, 1);
         }
     }
 
@@ -1518,13 +2014,6 @@ export class SignalmanGame extends Layout {
         // Lightning rod spire
         this.drawRect(renderer, lx - 1, ly - 44, 2, 10, Color.rgb(150, 168, 192));
 
-        // Diegetic DOT->DASH charge ring around the lighthouse lantern while holding shutter
-        if (this.shutterPressed) {
-            let dashPct = clamp(this.shutterHoldTime / DASH_HOLD, 0.0, 1.0);
-            let chargeCol = dashPct >= 1.0 ? Color.rgba(125, 250, 195, 235) : Color.rgba(255, 224, 130, 215);
-            this.drawCircle(renderer, lx, ly, 24.0 + dashPct * 26.0, chargeCol, true, 3.0);
-        }
-
         // Layered Fresnel Lantern Halo
         let pulse = 1.0 + Math.sin(this.elapsed * 3.0) * 0.04;
         this.drawCircle(renderer, lx, ly, 60.0 * shutterBoost * pulse, Color.rgba(255, 206, 108, 40));
@@ -1553,45 +2042,8 @@ export class SignalmanGame extends Layout {
             renderer.drawPath(rainSlot.path, rainSlot.paint);
         }
 
-        // 10b. Dark backing bands behind the HUD text (top) so the beam never washes it out
-        if (this.phase != PHASE_TITLE) {
-            let hud = this.nextSlot();
-            hud.path.moveTo(Vector.xy(0, 0));
-            hud.path.lineTo(Vector.xy(<f32>w, 0));
-            hud.path.lineTo(Vector.xy(<f32>w, 104));
-            hud.path.lineTo(Vector.xy(0, 104));
-            hud.path.close();
-            hud.paint.gradient = Gradient.linear(
-                Vector.xy(0, 0),
-                Vector.xy(0, 104),
-                [
-                    GradientStop(0.0, Color.rgba(4, 8, 16, 245)),
-                    GradientStop(0.88, Color.rgba(4, 8, 16, 235)),
-                    GradientStop(1.0, Color.rgba(4, 8, 16, 0)),
-                ],
-            );
-            renderer.drawPath(hud.path, hud.paint);
-            // Bottom-left backing for the control hint; stops well before the lighthouse
-            this.drawRect(renderer, 20.0, h - 76.0, 455.0, 62.0, Color.rgba(4, 8, 16, 230));
-        }
-
-        // 11. Diegetic Brass Shutter Lever Button + Drawn DOT/DASH Legend Pips (Bottom Right)
-        if (this.phase == PHASE_PLAYING || this.phase == PHASE_CHAPTER_CLEAR) {
-            let bx = w * 0.88;
-            let by = h * 0.84;
-            let btnScale = this.shutterPressed ? 0.92 : 1.0;
-            this.drawCircle(renderer, bx, by, 48.0 * btnScale, Color.rgba(14, 20, 32, 228));
-            this.drawCircle(renderer, bx, by, 46.0 * btnScale, this.shutterPressed ? Color.rgba(255, 222, 130, 255) : Color.rgba(210, 168, 92, 235), true, 3.5);
-            this.drawCircle(renderer, bx, by, 26.0 * btnScale, this.shutterPressed ? Color.rgba(255, 238, 178, 252) : Color.rgba(235, 182, 88, 210));
-            // Drawn vector DOT and DASH cue beneath shutter button
-            this.drawCircle(renderer, bx - 16.0, by + 62.0, 4.5, Color.rgba(248, 212, 128, 210));
-            this.drawRect(renderer, bx + 2.0, by + 59.0, 22.0, 6.0, Color.rgba(248, 212, 128, 210));
-
-            if (this.shutterPressed) {
-                let dashPct = clamp(this.shutterHoldTime / DASH_HOLD, 0.0, 1.0);
-                let ringCol = dashPct >= 1.0 ? Color.rgba(130, 250, 195, 245) : Color.rgba(255, 232, 148, 235);
-                this.drawCircle(renderer, bx, by, 54.0 + dashPct * 8.0, ringCol, true, 3.2);
-            }
-        }
+        // 12. Clarity UI: big text, goal, prompts, code strip, two signal buttons
+        this.drawClarityUi(renderer);
     }
+
 }
