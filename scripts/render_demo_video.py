@@ -120,7 +120,7 @@ def cap(text, t0, t1):
     return (
         f"drawtext=fontfile='{FONT}':text='{safe}':"
         f"fontcolor=0xFFF4D6:fontsize=28:box=1:boxcolor=0x08101CCC:boxborderw=14:"
-        f"x=(w-text_w)/2:y=h-120:enable='between(t,{t0},{t1})'"
+        f"x=(w-text_w)/2:y=h-165:enable='between(t,{t0},{t1})'"
     )
 
 vf = ",".join([
