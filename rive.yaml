@@ -1,9 +1,11 @@
 name: the-last-signalman
+workspace: 1782920  # Olly's Workspace
 scripting: wasm
 logs:
   file: build/rive.log
   problems: build/problems.log
 realm:
+  titleId: "the-last-signalman-b0uc5j"
   title: "The Last Signalman"
   category: story
   description: "The storm is rising and five vessels are blind in the fog. Sweep the Fresnel lighthouse beam to reveal hidden ships and jagged reefs, snap the brass shutter in rhythm to answer their cries, and survive the night until dawn. Features real-time procedural storm, foghorn, and brass shutter audio."
@@ -15,3 +17,6 @@ exclude:
   - assets/gameplay-preview.png
   - assets/shots/**
   - video/**
+push:
+  projectId: 2124935
+  fileId: 2833103

@@ -1,7 +1,7 @@
 <Rive version="1" kind="fragment">
     <Artboard defaultStateMachineId="0:7" viewModelId="0:40" viewModelInstanceId="0:41" clip="true" width="1280" height="720" styleId="0:5" name="Main" id="0:2">
-        <Fill name="Background">
-            <SolidColor colorValue="FF08101C" name="Color"/>
+        <Fill name="Background" id="0:149">
+            <SolidColor colorValue="FF08101C" name="Color" id="0:150"/>
         </Fill>
         <LayoutComponentStyle name="Artboard Style" id="0:5"/>
 
@@ -9,112 +9,112 @@
 
         <!-- Title Card Overlay (Editor-refinable typography & brass emblem!) -->
         <Node name="TitleCard" id="0:130">
-            <DataBindContext sourcePathIds="0:40-0:48" propertyKey="18"/>
+            <DataBindContext sourcePathIds="0:40-0:48" propertyKey="18" id="0:151"/>
             <Text x="322" y="164" name="TitleHeadline" id="0:131">
                 <TextStylePaint fontSize="48" fontAssetId="0:30" name="TitleStyle" id="0:132">
-                    <Fill name="Fill"><SolidColor colorValue="FFFFF5D8" name="Color"/></Fill>
+                    <Fill name="Fill" id="0:152"><SolidColor colorValue="FFFFF5D8" name="Color" id="0:153"/></Fill>
                 </TextStylePaint>
                 <TextValueRun styleId="0:132" text="THE LAST SIGNALMAN" name="TitleRun" id="0:133">
-                    <DataBindContext sourcePathIds="0:40-0:46" propertyKey="268"/>
+                    <DataBindContext sourcePathIds="0:40-0:46" propertyKey="268" id="0:154"/>
                 </TextValueRun>
             </Text>
 
             <Text x="394" y="236" name="TitleSub" id="0:134">
                 <TextStylePaint fontSize="16" fontAssetId="0:32" name="TitleSubStyle" id="0:135">
-                    <Fill name="Fill"><SolidColor colorValue="FFF4D084" name="Color"/></Fill>
+                    <Fill name="Fill" id="0:155"><SolidColor colorValue="FFF4D084" name="Color" id="0:156"/></Fill>
                 </TextStylePaint>
                 <TextValueRun styleId="0:135" text="CLICK ANYWHERE OR PRESS SPACE TO IGNITE THE LAMP" name="TitleSubRun" id="0:136">
-                    <DataBindContext sourcePathIds="0:40-0:47" propertyKey="268"/>
+                    <DataBindContext sourcePathIds="0:40-0:47" propertyKey="268" id="0:157"/>
                 </TextValueRun>
             </Text>
 
             <Shape x="640" y="212" name="TitleScrim" id="0:137">
-                <Rectangle width="860" height="148" cornerRadiusTL="14" cornerRadiusTR="14" cornerRadiusBL="14" cornerRadiusBR="14" originX="0.5" originY="0.5" name="ScrimPath"/>
-                <Fill name="ScrimFill"><SolidColor colorValue="AA08101C" name="ScrimColor"/></Fill>
-                <Stroke thickness="1.5" name="ScrimBorder"><SolidColor colorValue="88F0C874" name="BorderColor"/></Stroke>
+                <Rectangle width="860" height="148" cornerRadiusTL="14" cornerRadiusTR="14" cornerRadiusBL="14" cornerRadiusBR="14" originX="0.5" originY="0.5" name="ScrimPath" id="0:158"/>
+                <Fill name="ScrimFill" id="0:159"><SolidColor colorValue="AA08101C" name="ScrimColor" id="0:160"/></Fill>
+                <Stroke thickness="1.5" name="ScrimBorder" id="0:161"><SolidColor colorValue="88F0C874" name="BorderColor" id="0:162"/></Stroke>
             </Shape>
         </Node>
 
         <!-- Dawn Finale Keeper's Log Card -->
         <Node name="EndingCard" id="0:140">
-            <DataBindContext sourcePathIds="0:40-0:50" propertyKey="18"/>
+            <DataBindContext sourcePathIds="0:40-0:50" propertyKey="18" id="0:163"/>
             <Text x="262" y="192" name="EndingHeadline" id="0:141">
                 <TextStylePaint fontSize="34" fontAssetId="0:30" name="EndingTitleStyle" id="0:142">
-                    <Fill name="Fill"><SolidColor colorValue="FFFFF4D6" name="Color"/></Fill>
+                    <Fill name="Fill" id="0:164"><SolidColor colorValue="FFFFF4D6" name="Color" id="0:165"/></Fill>
                 </TextStylePaint>
                 <TextValueRun styleId="0:142" text="" name="EndingTitleRun" id="0:143">
-                    <DataBindContext sourcePathIds="0:40-0:53" propertyKey="268"/>
+                    <DataBindContext sourcePathIds="0:40-0:53" propertyKey="268" id="0:166"/>
                 </TextValueRun>
             </Text>
 
             <Text x="252" y="250" name="EndingBody" id="0:144">
                 <TextStylePaint fontSize="18" fontAssetId="0:31" name="EndingBodyStyle" id="0:145">
-                    <Fill name="Fill"><SolidColor colorValue="FFFCE8C2" name="Color"/></Fill>
+                    <Fill name="Fill" id="0:167"><SolidColor colorValue="FFFCE8C2" name="Color" id="0:168"/></Fill>
                 </TextStylePaint>
                 <TextValueRun styleId="0:145" text="" name="EndingBodyRun" id="0:146">
-                    <DataBindContext sourcePathIds="0:40-0:54" propertyKey="268"/>
+                    <DataBindContext sourcePathIds="0:40-0:54" propertyKey="268" id="0:169"/>
                 </TextValueRun>
             </Text>
             <Shape x="640" y="238" name="EndingScrim" id="0:147">
-                <Rectangle width="880" height="144" cornerRadiusTL="14" cornerRadiusTR="14" cornerRadiusBL="14" cornerRadiusBR="14" originX="0.5" originY="0.5" name="EndingScrimPath"/>
-                <Fill name="EndingFill"><SolidColor colorValue="C80B1320" name="EndingFillColor"/></Fill>
-                <Stroke thickness="1.5" name="EndingBorder"><SolidColor colorValue="AAF2C978" name="EndingBorderColor"/></Stroke>
+                <Rectangle width="880" height="144" cornerRadiusTL="14" cornerRadiusTR="14" cornerRadiusBL="14" cornerRadiusBR="14" originX="0.5" originY="0.5" name="EndingScrimPath" id="0:170"/>
+                <Fill name="EndingFill" id="0:171"><SolidColor colorValue="C80B1320" name="EndingFillColor" id="0:172"/></Fill>
+                <Stroke thickness="1.5" name="EndingBorder" id="0:173"><SolidColor colorValue="AAF2C978" name="EndingBorderColor" id="0:174"/></Stroke>
             </Shape>
         </Node>
 
         <!-- Top HUD Bar (Editor-refinable typography bound to ViewModel) -->
         <Node name="HudOverlay" id="0:110">
-            <DataBindContext sourcePathIds="0:40-0:49" propertyKey="18"/>
+            <DataBindContext sourcePathIds="0:40-0:49" propertyKey="18" id="0:175"/>
             <Text x="38" y="26" name="ChapterTitleText" id="0:111">
                 <TextStylePaint fontSize="22" fontAssetId="0:30" name="ChapterStyle" id="0:112">
-                    <Fill name="Fill"><SolidColor colorValue="FFF6E6C2" name="Color"/></Fill>
+                    <Fill name="Fill" id="0:176"><SolidColor colorValue="FFF6E6C2" name="Color" id="0:177"/></Fill>
                 </TextStylePaint>
                 <TextValueRun styleId="0:112" text="CHAPTER I" name="ChapterRun" id="0:113">
-                    <DataBindContext sourcePathIds="0:40-0:42" propertyKey="268"/>
+                    <DataBindContext sourcePathIds="0:40-0:42" propertyKey="268" id="0:178"/>
                 </TextValueRun>
             </Text>
 
             <Text x="1008" y="28" name="VesselStatusText" id="0:114">
                 <TextStylePaint fontSize="16" fontAssetId="0:32" name="StatusStyle" id="0:115">
-                    <Fill name="Fill"><SolidColor colorValue="FFD4B578" name="Color"/></Fill>
+                    <Fill name="Fill" id="0:179"><SolidColor colorValue="FFD4B578" name="Color" id="0:180"/></Fill>
                 </TextStylePaint>
                 <TextValueRun styleId="0:115" text="VESSELS GUIDED: 0 / 5" name="StatusRun" id="0:116">
-                    <DataBindContext sourcePathIds="0:40-0:44" propertyKey="268"/>
+                    <DataBindContext sourcePathIds="0:40-0:44" propertyKey="268" id="0:181"/>
                 </TextValueRun>
             </Text>
 
             <Text x="38" y="62" name="StoryCaptionText" id="0:117">
                 <TextStylePaint fontSize="18" fontAssetId="0:31" name="CaptionStyle" id="0:118">
-                    <Fill name="Fill"><SolidColor colorValue="FFEAF2FC" name="Color"/></Fill>
+                    <Fill name="Fill" id="0:182"><SolidColor colorValue="FFEAF2FC" name="Color" id="0:183"/></Fill>
                 </TextStylePaint>
                 <TextValueRun styleId="0:118" text="" name="CaptionRun" id="0:119">
-                    <DataBindContext sourcePathIds="0:40-0:43" propertyKey="268"/>
+                    <DataBindContext sourcePathIds="0:40-0:43" propertyKey="268" id="0:184"/>
                 </TextValueRun>
             </Text>
 
             <Text x="38" y="684" name="ControlHintText" id="0:120">
                 <TextStylePaint fontSize="13" fontAssetId="0:33" name="HintStyle" id="0:121">
-                    <Fill name="Fill"><SolidColor colorValue="C8D2E2F4" name="Color"/></Fill>
+                    <Fill name="Fill" id="0:185"><SolidColor colorValue="C8D2E2F4" name="Color" id="0:186"/></Fill>
                 </TextStylePaint>
                 <TextValueRun styleId="0:121" text="" name="HintRun" id="0:122">
-                    <DataBindContext sourcePathIds="0:40-0:45" propertyKey="268"/>
+                    <DataBindContext sourcePathIds="0:40-0:45" propertyKey="268" id="0:187"/>
                 </TextValueRun>
             </Text>
         </Node>
 
         <!-- Rive Editor Hand-Refinable Vector Brass Compass Rose (rotates live with the Fresnel beam!) -->
         <Node x="640" y="518" name="CompassRoseRig" id="0:100">
-            <DataBindContext sourcePathIds="0:40-0:51" propertyKey="15"/>
+            <DataBindContext sourcePathIds="0:40-0:51" propertyKey="15" id="0:188"/>
             <Shape name="BrassRingOuter" id="0:101">
-                <Ellipse width="98" height="98" originX="0.5" originY="0.5" name="RingPath"/>
-                <Stroke thickness="2" name="BrassStroke">
-                    <SolidColor colorValue="88F0C468" name="BrassColor"/>
+                <Ellipse width="98" height="98" originX="0.5" originY="0.5" name="RingPath" id="0:189"/>
+                <Stroke thickness="2" name="BrassStroke" id="0:190">
+                    <SolidColor colorValue="88F0C468" name="BrassColor" id="0:191"/>
                 </Stroke>
             </Shape>
             <Shape y="-56" name="BeamPointerNeedle" id="0:102">
-                <Triangle width="10" height="14" originX="0.5" originY="0.5" name="NeedlePath"/>
-                <Fill name="NeedleFill">
-                    <SolidColor colorValue="FFFFE088" name="NeedleColor"/>
+                <Triangle width="10" height="14" originX="0.5" originY="0.5" name="NeedlePath" id="0:192"/>
+                <Fill name="NeedleFill" id="0:193">
+                    <SolidColor colorValue="FFFFE088" name="NeedleColor" id="0:194"/>
                 </Fill>
             </Shape>
         </Node>
@@ -127,10 +127,10 @@
 
         <StateMachine name="State Machine 1" id="0:7">
             <StateMachineLayer name="Layer 1" id="0:8">
-                <AnyState x="200" y="-120"/>
-                <ExitState x="400" y="-120"/>
-                <EntryState>
-                    <StateTransition stateToId="0:15"/>
+                <AnyState x="200" y="-120" id="0:195"/>
+                <ExitState x="400" y="-120" id="0:196"/>
+                <EntryState id="0:197">
+                    <StateTransition stateToId="0:15" id="0:198"/>
                 </EntryState>
                 <AnimationState x="200" animationId="0:6" id="0:15"/>
             </StateMachineLayer>
@@ -155,19 +155,19 @@
         <ViewModelPropertyString name="endingTitle" id="0:53"/>
         <ViewModelPropertyString name="endingBody" id="0:54"/>
         <ViewModelInstance exports="true" name="Default" id="0:41">
-            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:42"/>
-            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:43"/>
-            <ViewModelInstanceString propertyValue="VESSELS GUIDED: 0 / 5" viewModelPropertyId="0:44"/>
-            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:45"/>
-            <ViewModelInstanceString propertyValue="THE LAST SIGNALMAN" viewModelPropertyId="0:46"/>
-            <ViewModelInstanceString propertyValue="CLICK ANYWHERE OR PRESS SPACE TO IGNITE THE LAMP" viewModelPropertyId="0:47"/>
-            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:48"/>
-            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:49"/>
-            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:50"/>
-            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:51"/>
-            <ViewModelInstanceNumber propertyValue="0.5" viewModelPropertyId="0:52"/>
-            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:53"/>
-            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:54"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:42" id="0:199"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:43" id="0:200"/>
+            <ViewModelInstanceString propertyValue="VESSELS GUIDED: 0 / 5" viewModelPropertyId="0:44" id="0:201"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:45" id="0:202"/>
+            <ViewModelInstanceString propertyValue="THE LAST SIGNALMAN" viewModelPropertyId="0:46" id="0:203"/>
+            <ViewModelInstanceString propertyValue="CLICK ANYWHERE OR PRESS SPACE TO IGNITE THE LAMP" viewModelPropertyId="0:47" id="0:204"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:48" id="0:205"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:49" id="0:206"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:50" id="0:207"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:51" id="0:208"/>
+            <ViewModelInstanceNumber propertyValue="0.5" viewModelPropertyId="0:52" id="0:209"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:53" id="0:210"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:54" id="0:211"/>
         </ViewModelInstance>
     </ViewModel>
 
@@ -176,5 +176,5 @@
     <FontAsset file="assets/fonts/SansSemiBold.ttf" name="SansSemiBold" id="0:32"/>
     <FontAsset file="assets/fonts/SansRegular.ttf" name="SansRegular" id="0:33"/>
 
-    <ScriptAsset file="src/main.as" name="src/main" id="0:80"/>
+    <ScriptAsset file="src/main.as" name="src/main" id="0:80" codeFileId="0:217"/>
 </Rive>
