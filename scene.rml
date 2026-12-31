@@ -135,7 +135,7 @@
                     <StateTransition stateToId="0:15" id="0:198"/>
                 </EntryState>
                 <AnimationState x="200" animationId="0:6" id="0:15">
-                    <FocusActionTarget targetId="0:10"/>
+                    <FocusActionTarget targetId="0:10" id="0:71486"/>
                 </AnimationState>
             </StateMachineLayer>
         </StateMachine>
