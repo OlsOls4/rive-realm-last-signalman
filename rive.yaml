@@ -13,3 +13,5 @@ realm:
 exclude:
   - assets/cover.png
   - assets/gameplay-preview.png
+  - assets/shots/**
+  - video/**

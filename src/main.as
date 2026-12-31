@@ -913,6 +913,8 @@ export class SignalmanGame extends Layout {
         if (this.audioStarted) {
             this.publishAudio();
         }
+        let ctx = this.context;
+        if (ctx != null) ctx.markNeedsUpdate();
         return true;
     }
 
@@ -927,6 +929,11 @@ export class SignalmanGame extends Layout {
         s.paint.feather = 0.0;
         s.paint.blendMode = BlendMode.srcOver;
         s.paint.thickness = 1.0;
+        let oldG = s.paint.gradient;
+        if (oldG != null) {
+            s.paint.gradient = null;
+            oldG.release();
+        }
         return s;
     }
 
@@ -1302,7 +1309,7 @@ export class SignalmanGame extends Layout {
             this.drawCircle(renderer, tv.x * w, tv.y * h, 26.0 + rp * 72.0, Color.rgba(130, 224, 255, <i32>((1.0 - rp) * 165.0)), true, 2.5);
             this.drawCircle(renderer, tv.x * w, tv.y * h, 52.0 + rp * 48.0, Color.rgba(255, 212, 128, <i32>((1.0 - rp) * 95.0)), true, 1.5);
         } else if (this.phase == PHASE_DAWN) {
-            let count = Math.max(1, this.savedCount);
+            let count = this.savedCount;
             for (let i = 0; i < count; i++) {
                 let dv = new Vessel();
                 dv.kind = i % 5;

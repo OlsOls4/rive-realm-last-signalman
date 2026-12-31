@@ -38,7 +38,7 @@
         <!-- Dawn Finale Keeper's Log Card -->
         <Node name="EndingCard" id="0:140">
             <DataBindContext sourcePathIds="0:40-0:50" propertyKey="18"/>
-            <Text x="320" y="192" name="EndingHeadline" id="0:141">
+            <Text x="262" y="192" name="EndingHeadline" id="0:141">
                 <TextStylePaint fontSize="34" fontAssetId="0:30" name="EndingTitleStyle" id="0:142">
                     <Fill name="Fill"><SolidColor colorValue="FFFFF4D6" name="Color"/></Fill>
                 </TextStylePaint>
@@ -47,7 +47,7 @@
                 </TextValueRun>
             </Text>
 
-            <Text x="268" y="250" name="EndingBody" id="0:144">
+            <Text x="252" y="250" name="EndingBody" id="0:144">
                 <TextStylePaint fontSize="18" fontAssetId="0:31" name="EndingBodyStyle" id="0:145">
                     <Fill name="Fill"><SolidColor colorValue="FFFCE8C2" name="Color"/></Fill>
                 </TextStylePaint>
@@ -136,7 +136,7 @@
             </StateMachineLayer>
         </StateMachine>
 
-        <LinearAnimation duration="60" name="Idle" id="0:6"/>
+        <LinearAnimation duration="60" loopValue="1" name="Idle" id="0:6"/>
     </Artboard>
 
     <!-- ViewModel bridging AnimaScript engine to Rive Editor-refinable RML nodes -->
