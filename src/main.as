@@ -610,7 +610,8 @@ export class SignalmanGame extends Layout {
                 endBody = this.savedCount.toString() + " of 5 vessels reached deep water. The survivors dip their flags to the tower.";
             } else {
                 endTitle = "ENDING III - THE GHOST WATCH";
-                endBody = "The storm was merciless tonight. Only " + this.savedCount.toString() + " vessels saw the lantern through the fog.";
+                let vWord = this.savedCount == 1 ? " vessel" : " vessels";
+                endBody = "The storm was merciless tonight. Only " + this.savedCount.toString() + vWord + " saw the lantern through the fog.";
             }
         }
 
@@ -1451,6 +1452,13 @@ export class SignalmanGame extends Layout {
         renderer.drawPath(dome.path, dome.paint);
         // Lightning rod spire
         this.drawRect(renderer, lx - 1, ly - 44, 2, 10, Color.rgb(150, 168, 192));
+
+        // Diegetic DOT->DASH charge ring around the lighthouse lantern while holding shutter
+        if (this.shutterPressed) {
+            let dashPct = clamp(this.shutterHoldTime / 0.24, 0.0, 1.0);
+            let chargeCol = dashPct >= 1.0 ? Color.rgba(125, 250, 195, 235) : Color.rgba(255, 224, 130, 215);
+            this.drawCircle(renderer, lx, ly, 24.0 + dashPct * 26.0, chargeCol, true, 3.0);
+        }
 
         // Layered Fresnel Lantern Halo
         let pulse = 1.0 + Math.sin(this.elapsed * 3.0) * 0.04;
