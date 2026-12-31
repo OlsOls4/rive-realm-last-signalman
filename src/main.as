@@ -338,7 +338,7 @@ export class SignalmanGame extends Layout {
             v0.active = true;
             v0.kind = KIND_STEAMER;
             v0.name = "SS ALDERNEY";
-            v0.callLine = "CHAPTER I — SS ALDERNEY: 'Boiler failing in the fog... where is the reef?'";
+            v0.callLine = "SS ALDERNEY: 'Boiler failing in the fog... where is the reef?'";
             v0.savedLine = "SS ALDERNEY clears the West Teeth! Her whistle echoes gratefully into the night.";
             v0.x = 0.19;
             v0.startX = 0.19;
@@ -354,7 +354,7 @@ export class SignalmanGame extends Layout {
             v0.active = true;
             v0.kind = KIND_WHALE;
             v0.name = "THE SINGING POD";
-            v0.callLine = "CHAPTER II — THE SINGING POD: A mother whale and calf drift toward the East Shoals.";
+            v0.callLine = "THE SINGING POD: A mother whale and calf drift toward the East Shoals.";
             v0.savedLine = "The pod dives beneath the golden beam, turning safely for the deep channel.";
             v0.x = 0.78;
             v0.startX = 0.78;
@@ -371,7 +371,7 @@ export class SignalmanGame extends Layout {
             v0.active = true;
             v0.kind = KIND_SKIFF;
             v0.name = "BLACK GULL";
-            v0.callLine = "CHAPTER III — THE SMUGGLER'S SKIFF: Running dark in the squall. Flash her course.";
+            v0.callLine = "THE SMUGGLER'S SKIFF: Running dark in the squall. Flash her course.";
             v0.savedLine = "A single red lantern blinks back from the stern — 'Obliged, Keeper.'";
             v0.x = 0.28;
             v0.startX = 0.28;
@@ -389,7 +389,7 @@ export class SignalmanGame extends Layout {
             v0.active = true;
             v0.kind = KIND_TRAWLER;
             v0.name = "MV ST. JUDE";
-            v0.callLine = "CHAPTER IV — THE SPLIT HORIZON: Two vessels cry out on opposite reefs at once!";
+            v0.callLine = "THE SPLIT HORIZON: Two vessels cry out on opposite reefs at once!";
             v0.savedLine = "Both ships find the channel! The hurricane breaks above the headland.";
             v0.x = 0.16;
             v0.startX = 0.16;
@@ -504,7 +504,7 @@ export class SignalmanGame extends Layout {
         let chTitle = "";
         let caption = "";
         let status = "VESSELS GUIDED: " + this.savedCount.toString() + " / 5";
-        let hint = "MOVE / DRAG TO AIM BEAM  •  TAP / SPACE = DOT (•)   HOLD = DASH (━)";
+        let hint = "MOVE / DRAG TO AIM BEAM  •  TAP / SPACE = DOT (.)   HOLD = DASH (---)";
 
         if (this.phase == PHASE_TITLE) {
             chTitle = "CAPE WRATH LIGHTHOUSE — 02:14 GMT";
