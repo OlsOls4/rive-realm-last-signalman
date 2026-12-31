@@ -1,0 +1,15 @@
+name: the-last-signalman
+scripting: wasm
+logs:
+  file: build/rive.log
+  problems: build/problems.log
+realm:
+  title: "The Last Signalman"
+  category: story
+  description: "The storm is rising and five vessels are blind in the fog. Sweep the Fresnel lighthouse beam to reveal hidden ships and jagged reefs, snap the brass shutter in rhythm to answer their cries, and survive the night until dawn. Features real-time procedural storm, foghorn, and brass shutter audio."
+  cover: assets/cover.png
+  controls: [keyboard, touch]
+  remixable: true
+exclude:
+  - assets/cover.png
+  - assets/gameplay-preview.png
