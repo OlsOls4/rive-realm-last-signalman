@@ -92,9 +92,15 @@
                 </TextValueRun>
             </Text>
 
-            <Text x="38" y="684" name="ControlHintText" id="0:120">
-                <TextStylePaint fontSize="13" fontAssetId="0:33" name="HintStyle" id="0:121">
-                    <Fill name="Fill" id="0:185"><SolidColor colorValue="C8D2E2F4" name="Color" id="0:186"/></Fill>
+            <Text x="36" y="679" name="AimHintText" id="0:136737">
+                <TextStylePaint fontSize="15" fontAssetId="0:32" name="AimHintStyle" id="9:1">
+                    <Fill name="Fill" id="0:136738"><SolidColor colorValue="FFEAF2FC" name="Color" id="0:136739"/></Fill>
+                </TextStylePaint>
+                <TextValueRun styleId="9:1" text="Move or drag over the sea to aim the light" name="AimHintRun" id="0:136740"/>
+            </Text>
+            <Text x="36" y="652" name="ControlHintText" id="0:120">
+                <TextStylePaint fontSize="16" fontAssetId="0:32" name="HintStyle" id="0:121">
+                    <Fill name="Fill" id="0:185"><SolidColor colorValue="FFFFF4D6" name="Color" id="0:186"/></Fill>
                 </TextStylePaint>
                 <TextValueRun styleId="0:121" text="" name="HintRun" id="0:122">
                     <DataBindContext sourcePathIds="0:40-0:45" propertyKey="268" id="0:187"/>
@@ -135,9 +141,12 @@
                     <StateTransition stateToId="0:15" id="0:198"/>
                 </EntryState>
                 <AnimationState x="200" animationId="0:6" id="0:15">
-                    <FocusActionTarget targetId="0:10" id="0:71486"/>
+                    <FocusActionTarget targetId="0:12" id="0:71486"/>
                 </AnimationState>
             </StateMachineLayer>
+            <StateMachineListenerSingle targetId="0:10" listenerTypeValue="down" name="Focus game on pointer down" id="0:136741">
+                <FocusActionTarget targetId="0:12" id="0:136742"/>
+            </StateMachineListenerSingle>
         </StateMachine>
 
         <LinearAnimation duration="60" loopValue="1" name="Idle" id="0:6"/>

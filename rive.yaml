@@ -17,6 +17,7 @@ exclude:
   - assets/gameplay-preview.png
   - assets/shots/**
   - video/**
+  - assets/fonts/SansRegular.ttf
 push:
   projectId: 2124935
   fileId: 2833103

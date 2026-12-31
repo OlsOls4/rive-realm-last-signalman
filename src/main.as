@@ -404,7 +404,7 @@ export class SignalmanGame extends Layout {
             v0.x = 0.21;
             v0.startX = 0.21;
             v0.y = 0.53;
-            v0.maxDanger = 45.0;
+            v0.maxDanger = 63.0;
             v0.fogFreq = 110.0;
             v0.patLen = 2;
             v0.pat0 = SYM_DOT;
@@ -420,7 +420,7 @@ export class SignalmanGame extends Layout {
             v0.x = 0.77;
             v0.startX = 0.77;
             v0.y = 0.55;
-            v0.maxDanger = 42.0;
+            v0.maxDanger = 59.0;
             v0.fogFreq = 146.8;
             v0.patLen = 3;
             v0.pat0 = SYM_DOT;
@@ -437,7 +437,7 @@ export class SignalmanGame extends Layout {
             v0.x = 0.28;
             v0.startX = 0.28;
             v0.y = 0.51;
-            v0.maxDanger = 38.0;
+            v0.maxDanger = 53.0;
             v0.fogFreq = 123.5;
             v0.patLen = 3;
             v0.pat0 = SYM_DASH;
@@ -455,7 +455,7 @@ export class SignalmanGame extends Layout {
             v0.x = 0.17;
             v0.startX = 0.17;
             v0.y = 0.52;
-            v0.maxDanger = 42.0;
+            v0.maxDanger = 59.0;
             v0.fogFreq = 98.0;
             v0.patLen = 3;
             v0.pat0 = SYM_DOT;
@@ -470,7 +470,7 @@ export class SignalmanGame extends Layout {
             v1.x = 0.83;
             v1.startX = 0.83;
             v1.y = 0.51;
-            v1.maxDanger = 42.0;
+            v1.maxDanger = 59.0;
             v1.fogFreq = 130.8;
             v1.patLen = 2;
             v1.pat0 = SYM_DASH;
@@ -604,7 +604,7 @@ export class SignalmanGame extends Layout {
         let caption = "";
         let status = "VESSELS GUIDED: " + this.savedCount.toString() + " OF 5";
         // Pure ASCII hint so every font renders with zero missing glyph boxes
-        let hint = "MOUSE / ARROWS: AIM BEAM   |   SPACE (OR HOLD CLICK): TAP = DOT, HOLD 0.35s = DASH";
+        let hint = "CLICK / TAP = DOT   |   HOLD 0.35s = DASH";
 
         if (this.phase == PHASE_TITLE) {
             chTitle = "CAPE WRATH LIGHTHOUSE - 02:14 GMT";
@@ -1133,10 +1133,14 @@ export class SignalmanGame extends Layout {
 
         // Diegetic signal pattern pips floating above the vessel
         if (this.phase == PHASE_PLAYING && !v.rescued && !v.lost) {
-            let pipVis = clamp(0.36 + v.illumination * 0.64, 0.0, 1.0);
+            let pipVis = clamp(0.80 + v.illumination * 0.20, 0.0, 1.0);
             let pipY = vy - 64.0;
             let totalW = (<f64>v.patLen - 1.0) * 30.0;
             let startX = vx - totalW * 0.5;
+            // Dark backing keeps the pattern readable during lightning and beam flashes
+            let backW = Math.max(totalW + 32.0, 74.0);
+            this.drawRect(renderer, vx - backW * 0.5, pipY - 13.0, backW, 35.0, Color.rgba(120, 105, 78, 230));
+            this.drawRect(renderer, vx - backW * 0.5 + 1.5, pipY - 11.5, backW - 3.0, 32.0, Color.rgba(4, 8, 16, 240));
             for (let i = 0; i < v.patLen; i++) {
                 let sym = this.getVesselPatternAt(v, i);
                 let px = startX + <f64>i * 30.0;
@@ -1219,9 +1223,9 @@ export class SignalmanGame extends Layout {
         if (flash > 0.15) {
             let lxBolt = this.lightningX * w;
             let bolt = this.nextSlot();
-            bolt.path.moveTo(Vector.xy(<f32>lxBolt, 0));
-            bolt.path.lineTo(Vector.xy(<f32>(lxBolt - 24), <f32>(horizonY * 0.32)));
-            bolt.path.lineTo(Vector.xy(<f32>(lxBolt + 16), <f32>(horizonY * 0.58)));
+            bolt.path.moveTo(Vector.xy(<f32>lxBolt, <f32>(h * 0.18)));
+            bolt.path.lineTo(Vector.xy(<f32>(lxBolt - 24), <f32>(h * 0.28)));
+            bolt.path.lineTo(Vector.xy(<f32>(lxBolt + 16), <f32>(h * 0.39)));
             bolt.path.lineTo(Vector.xy(<f32>(lxBolt - 12), <f32>horizonY));
             bolt.paint.style = PaintStyle.stroke;
             bolt.paint.thickness = 3.6;
@@ -1229,8 +1233,8 @@ export class SignalmanGame extends Layout {
             renderer.drawPath(bolt.path, bolt.paint);
 
             let branch = this.nextSlot();
-            branch.path.moveTo(Vector.xy(<f32>(lxBolt - 24), <f32>(horizonY * 0.32)));
-            branch.path.lineTo(Vector.xy(<f32>(lxBolt - 54), <f32>(horizonY * 0.54)));
+            branch.path.moveTo(Vector.xy(<f32>(lxBolt - 24), <f32>(h * 0.28)));
+            branch.path.lineTo(Vector.xy(<f32>(lxBolt - 54), <f32>(h * 0.40)));
             branch.paint.style = PaintStyle.stroke;
             branch.paint.thickness = 2.0;
             branch.paint.color = Color.rgba(205, 232, 255, <i32>(flash * 190.0));
@@ -1561,12 +1565,14 @@ export class SignalmanGame extends Layout {
                 Vector.xy(0, 0),
                 Vector.xy(0, 104),
                 [
-                    GradientStop(0.0, Color.rgba(4, 8, 16, 215)),
-                    GradientStop(0.7, Color.rgba(4, 8, 16, 150)),
+                    GradientStop(0.0, Color.rgba(4, 8, 16, 245)),
+                    GradientStop(0.88, Color.rgba(4, 8, 16, 235)),
                     GradientStop(1.0, Color.rgba(4, 8, 16, 0)),
                 ],
             );
             renderer.drawPath(hud.path, hud.paint);
+            // Bottom-left backing for the control hint; stops well before the lighthouse
+            this.drawRect(renderer, 20.0, h - 76.0, 455.0, 62.0, Color.rgba(4, 8, 16, 230));
         }
 
         // 11. Diegetic Brass Shutter Lever Button + Drawn DOT/DASH Legend Pips (Bottom Right)
