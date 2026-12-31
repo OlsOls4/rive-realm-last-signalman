@@ -32,7 +32,7 @@ def add_dot(t, x, y):
 
 def add_dash(t, x, y):
     add_ev(t, f"--pointer=down@{x},{y}")
-    add_ev(t + 0.36, f"--pointer=up@{x},{y}")
+    add_ev(t + 0.60, f"--pointer=up@{x},{y}")
 
 # 0.0 - 6.0s: Title screen showcase (sweeping beam)
 # 6.0s: Click to ignite the lamp! -> Enters Chapter I (SS Alderney)

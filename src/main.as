@@ -19,6 +19,8 @@ const PHASE_DAWN: i32 = 3;
 // Signal symbols: 0 = DOT, 1 = DASH
 const SYM_DOT: i32 = 0;
 const SYM_DASH: i32 = 1;
+// Hold this long (real seconds) or more = DASH; shorter = DOT.
+const DASH_HOLD: f64 = 0.35;
 
 // Vessel kinds
 const KIND_STEAMER: i32 = 0;
@@ -171,6 +173,10 @@ export class SignalmanGame extends Layout {
     pointerDownPos: Vector = Vector.xy(0, 0);
     pointerMovedDist: f64 = 0.0;
     isDraggingShutterBtn: bool = false;
+    pointerIsDown: bool = false;
+    pointerPressAims: bool = false;
+    keyShutterDown: bool = false;
+    holdSource: i32 = 0; // 1 = pointer, 2 = keyboard
 
     // Feedback & lightning
     feedbackGlow: f64 = 0.0;
@@ -493,24 +499,63 @@ export class SignalmanGame extends Layout {
         return v.pat3;
     }
 
+    beginHold(source: i32): void {
+        if (this.shutterPressed) return;
+        this.ensureAudioStarted();
+        this.shutterPressed = true;
+        this.shutterHoldTime = 0.0;
+        this.holdSource = source;
+        this.triggerShutterAudio();
+    }
+
+    endHold(source: i32): void {
+        if (!this.shutterPressed) return;
+        // A release from the other input device does not end this hold.
+        if (this.holdSource != 0 && source != this.holdSource) return;
+        this.shutterPressed = false;
+        let held = this.shutterHoldTime;
+        this.shutterHoldTime = 0.0;
+        this.holdSource = 0;
+        this.handleSignalRelease(held);
+    }
+
+    // Pick the vessel a signal is meant for: the one under the beam, with a
+    // forgiving cone; if only one vessel is still calling, it is the target
+    // even when the beam is well off it.
+    findSignalTarget(): Vessel? {
+        let best: Vessel? = null;
+        let bestIllum: f64 = -1.0;
+        let activeCount: i32 = 0;
+        let only: Vessel? = null;
+        let lx = this.width * 0.5;
+        let ly = this.height * 0.72;
+        for (let i = 0; i < this.vessels.length; i++) {
+            let v = this.vessels[i];
+            if (!(v.active && !v.rescued && !v.lost)) continue;
+            activeCount += 1;
+            only = v;
+            let va = Math.atan2(v.y * this.height - ly, v.x * this.width - lx);
+            let adiff = Math.abs(va - this.beamAngle);
+            // within ~0.42 rad (~24 deg) of the beam centre counts
+            let score = 1.0 - adiff / 0.42;
+            if (score > 0.0 && score > bestIllum) {
+                bestIllum = score;
+                best = v;
+            }
+        }
+        if (best == null && activeCount == 1) return only;
+        return best;
+    }
+
     handleSignalRelease(holdSeconds: f64): void {
-        let sym = holdSeconds >= 0.24 ? SYM_DASH : SYM_DOT;
+        let sym = holdSeconds >= DASH_HOLD ? SYM_DASH : SYM_DOT;
         this.shutterFlare = 1.0;
         this.triggerShutterAudio();
         this.triggerChimeAudio(sym == SYM_DASH ? 392.0 : 587.33);
 
         if (this.phase != PHASE_PLAYING) return;
 
-        let bestVessel: Vessel? = null;
-        let bestIllum: f64 = 0.30;
-        for (let i = 0; i < this.vessels.length; i++) {
-            let v = this.vessels[i];
-            if (v.active && !v.rescued && !v.lost && v.illumination > bestIllum) {
-                bestIllum = v.illumination;
-                bestVessel = v;
-            }
-        }
-
+        let bestVessel = this.findSignalTarget();
         if (bestVessel != null) {
             let v = bestVessel;
             let expected = this.getVesselPatternAt(v, v.matched);
@@ -530,7 +575,7 @@ export class SignalmanGame extends Layout {
                     this.triggerChimeAudio(sym == SYM_DASH ? 440.0 : 659.25);
                 }
             } else {
-                v.matched = 0;
+                // Forgiving: a wrong symbol does not wipe earlier progress.
                 this.feedbackGood = false;
                 this.feedbackGlow = 1.0;
                 this.triggerChimeAudio(220.0);
@@ -557,9 +602,9 @@ export class SignalmanGame extends Layout {
     syncViewModel(): void {
         let chTitle = "";
         let caption = "";
-        let status = "VESSELS GUIDED: " + this.savedCount.toString() + " / 5";
+        let status = "VESSELS GUIDED: " + this.savedCount.toString() + " OF 5";
         // Pure ASCII hint so every font renders with zero missing glyph boxes
-        let hint = "MOVE / DRAG: AIM BEAM   |   CLICK / SPACE: SHORT = DOT   HOLD = DASH";
+        let hint = "MOUSE / ARROWS: AIM BEAM   |   SPACE (OR HOLD CLICK): TAP = DOT, HOLD 0.35s = DASH";
 
         if (this.phase == PHASE_TITLE) {
             chTitle = "CAPE WRATH LIGHTHOUSE - 02:14 GMT";
@@ -620,7 +665,7 @@ export class SignalmanGame extends Layout {
         if (this.vmVesselStatus != null) this.vmVesselStatus!.value = status;
         if (this.vmControlHint != null) this.vmControlHint!.value = hint;
         if (this.vmTitleHeadline != null) this.vmTitleHeadline!.value = "THE LAST SIGNALMAN";
-        if (this.vmTitleSub != null) this.vmTitleSub!.value = "CLICK ANYWHERE OR PRESS SPACE TO IGNITE THE LAMP";
+        if (this.vmTitleSub != null) this.vmTitleSub!.value = "CLICK ANYWHERE OR PRESS SPACE TO IGNITE THE LAMP  |  SOUND ON";
         if (this.vmEndingTitle != null) this.vmEndingTitle!.value = endTitle;
         if (this.vmEndingBody != null) this.vmEndingBody!.value = endBody;
         if (this.vmTitleOpacity != null) this.vmTitleOpacity!.value = this.phase == PHASE_TITLE ? this.titleIntroAlpha : 0.0;
@@ -647,7 +692,16 @@ export class SignalmanGame extends Layout {
         let by = this.height * 0.84;
         let dx = px - bx;
         let dy = py - by;
-        return (dx * dx + dy * dy) <= (58.0 * 58.0);
+        return (dx * dx + dy * dy) <= (78.0 * 78.0);
+    }
+
+    // Only the sea/sky area aims the beam. The bottom strip (lighthouse base,
+    // brass shutter button) never re-aims, so reaching for the button keeps
+    // the beam on the ship.
+    canAimFrom(px: f64, py: f64): bool {
+        if (this.isInShutterButton(px, py)) return false;
+        if (py > this.height * 0.70) return false;
+        return true;
     }
 
     override pointerDown(event: PointerEvent): void {
@@ -668,18 +722,16 @@ export class SignalmanGame extends Layout {
         }
 
         this.ensureAudioStarted();
+        this.pointerIsDown = true;
         if (this.isInShutterButton(px, py)) {
             this.isDraggingShutterBtn = true;
-            this.shutterPressed = true;
-            this.shutterHoldTime = 0.0;
-            this.triggerShutterAudio();
+            this.pointerPressAims = false;
         } else {
             this.isDraggingShutterBtn = false;
-            this.aimAtPoint(px, py);
-            this.shutterPressed = true;
-            this.shutterHoldTime = 0.0;
-            this.triggerShutterAudio();
+            this.pointerPressAims = this.canAimFrom(px, py);
+            if (this.pointerPressAims) this.aimAtPoint(px, py);
         }
+        this.beginHold(1);
         event.hit();
     }
 
@@ -690,21 +742,31 @@ export class SignalmanGame extends Layout {
         let dy = py - <f64>this.pointerDownPos.y;
         this.pointerMovedDist = Math.sqrt(dx * dx + dy * dy);
 
-        if (!this.isDraggingShutterBtn && this.phase != PHASE_TITLE) {
-            this.aimAtPoint(px, py);
+        if (this.phase != PHASE_TITLE && this.phase != PHASE_DAWN) {
+            // Hover aims (desktop). While the brass button is held, never re-aim.
+            // While dragging a press that started in the aim area, follow the drag.
+            if (!this.isDraggingShutterBtn) {
+                if (this.pointerIsDown) {
+                    if (this.pointerPressAims && py <= this.height * 0.78) this.aimAtPoint(px, py);
+                } else if (this.canAimFrom(px, py)) {
+                    this.aimAtPoint(px, py);
+                }
+            }
         }
         event.hit();
     }
 
     override pointerUp(event: PointerEvent): void {
-        if (this.shutterPressed) {
-            this.shutterPressed = false;
-            if (this.isDraggingShutterBtn || this.pointerMovedDist < 28.0) {
-                this.handleSignalRelease(this.shutterHoldTime);
-            }
-            this.shutterHoldTime = 0.0;
-            this.isDraggingShutterBtn = false;
-        }
+        // Release anywhere ends the hold and registers DOT or DASH by real hold time.
+        this.pointerIsDown = false;
+        this.endHold(1);
+        this.isDraggingShutterBtn = false;
+        this.pointerPressAims = false;
+        event.hit();
+    }
+
+    override pointerExit(event: PointerEvent): void {
+        // Do not cancel a hold when the pointer leaves; the release still counts.
         event.hit();
     }
 
@@ -723,16 +785,13 @@ export class SignalmanGame extends Layout {
                     this.startNewGame();
                     return true;
                 }
-                if (!this.shutterPressed) {
-                    this.ensureAudioStarted();
-                    this.shutterPressed = true;
-                    this.shutterHoldTime = 0.0;
-                    this.triggerShutterAudio();
+                if (!this.keyShutterDown) {
+                    this.keyShutterDown = true;
+                    this.beginHold(2);
                 }
-            } else if (up && this.shutterPressed) {
-                this.shutterPressed = false;
-                this.handleSignalRelease(this.shutterHoldTime);
-                this.shutterHoldTime = 0.0;
+            } else if (up) {
+                this.keyShutterDown = false;
+                this.endHold(2);
             }
             return true;
         }
@@ -751,7 +810,8 @@ export class SignalmanGame extends Layout {
     }
 
     override advance(seconds: f64): bool {
-        let dt = clamp(seconds, 0.0, 0.05);
+        // Real elapsed seconds (frame-rate independent). Only guard absurd stalls.
+        let dt = clamp(seconds, 0.0, 1.0);
         this.elapsed += dt;
         this.phaseTimer += dt;
 
@@ -761,15 +821,13 @@ export class SignalmanGame extends Layout {
             if (this.vmTitleOpacity != null) this.vmTitleOpacity!.value = this.titleIntroAlpha;
             this.targetBeamAngle = -1.5707963 + Math.sin(this.elapsed * 0.55) * 0.92;
         } else {
-            if (this.keyLeft) this.targetBeamAngle = clamp(this.targetBeamAngle - dt * 1.45, -2.85, -0.29);
-            if (this.keyRight) this.targetBeamAngle = clamp(this.targetBeamAngle + dt * 1.45, -2.85, -0.29);
+            if (this.keyLeft) this.targetBeamAngle = clamp(this.targetBeamAngle - dt * 1.9, -2.85, -0.29);
+            if (this.keyRight) this.targetBeamAngle = clamp(this.targetBeamAngle + dt * 1.9, -2.85, -0.29);
         }
 
-        // Spring-damped Fresnel lens rotation
-        let angleDiff = this.targetBeamAngle - this.beamAngle;
-        this.beamVel += angleDiff * 52.0 * dt;
-        this.beamVel *= Math.exp(-9.5 * dt);
-        this.beamAngle += this.beamVel * dt;
+        // Snappy, frame-rate independent exponential smoothing (~0.12s settle)
+        let smooth = 1.0 - Math.exp(-22.0 * dt);
+        this.beamAngle += (this.targetBeamAngle - this.beamAngle) * smooth;
 
         if (this.shutterPressed) {
             this.shutterHoldTime += dt;
@@ -1145,13 +1203,16 @@ export class SignalmanGame extends Layout {
             this.drawCircle(renderer, w * 0.5, sunY, 40.0, Color.rgba(255, 244, 202, <i32>(dawn * 240.0)));
         }
 
-        // Drifting Storm Clouds
+        // Soft drifting storm clouds: wide flat ellipses in faint layers, no hard discs
         for (let i = 0; i < 6; i++) {
             let cx = ((<f64>i * 0.21 + this.elapsed * (0.007 + <f64>i * 0.0018)) % 1.35 - 0.18) * w;
-            let cy = h * (0.11 + <f64>(i % 3) * 0.09);
-            let cAlpha = <i32>clamp((1.0 - dawn * 0.65) * 68.0, 12.0, 80.0);
-            this.drawCircle(renderer, cx, cy, 118.0 + <f64>(i * 14), Color.rgba(10, 18, 34, cAlpha));
-            this.drawCircle(renderer, cx + 68.0, cy + 12.0, 90.0 + <f64>(i * 10), Color.rgba(12, 22, 38, cAlpha));
+            let cy = h * (0.10 + <f64>(i % 3) * 0.085);
+            let base = clamp((1.0 - dawn * 0.65), 0.0, 1.0);
+            let rx = 190.0 + <f64>(i * 16);
+            let ry = 34.0 + <f64>(i % 3) * 6.0;
+            this.drawEllipse(renderer, cx, cy, rx * 1.25, ry * 1.6, Color.rgba(10, 18, 34, <i32>(16.0 * base)));
+            this.drawEllipse(renderer, cx + 30.0, cy + 4.0, rx, ry * 1.2, Color.rgba(11, 20, 36, <i32>(20.0 * base)));
+            this.drawEllipse(renderer, cx + 60.0, cy + 8.0, rx * 0.7, ry * 0.8, Color.rgba(12, 22, 38, <i32>(22.0 * base)));
         }
 
         // Forked Lightning Bolt + Branch
@@ -1455,7 +1516,7 @@ export class SignalmanGame extends Layout {
 
         // Diegetic DOT->DASH charge ring around the lighthouse lantern while holding shutter
         if (this.shutterPressed) {
-            let dashPct = clamp(this.shutterHoldTime / 0.24, 0.0, 1.0);
+            let dashPct = clamp(this.shutterHoldTime / DASH_HOLD, 0.0, 1.0);
             let chargeCol = dashPct >= 1.0 ? Color.rgba(125, 250, 195, 235) : Color.rgba(255, 224, 130, 215);
             this.drawCircle(renderer, lx, ly, 24.0 + dashPct * 26.0, chargeCol, true, 3.0);
         }
@@ -1488,6 +1549,26 @@ export class SignalmanGame extends Layout {
             renderer.drawPath(rainSlot.path, rainSlot.paint);
         }
 
+        // 10b. Dark backing bands behind the HUD text (top) so the beam never washes it out
+        if (this.phase != PHASE_TITLE) {
+            let hud = this.nextSlot();
+            hud.path.moveTo(Vector.xy(0, 0));
+            hud.path.lineTo(Vector.xy(<f32>w, 0));
+            hud.path.lineTo(Vector.xy(<f32>w, 104));
+            hud.path.lineTo(Vector.xy(0, 104));
+            hud.path.close();
+            hud.paint.gradient = Gradient.linear(
+                Vector.xy(0, 0),
+                Vector.xy(0, 104),
+                [
+                    GradientStop(0.0, Color.rgba(4, 8, 16, 215)),
+                    GradientStop(0.7, Color.rgba(4, 8, 16, 150)),
+                    GradientStop(1.0, Color.rgba(4, 8, 16, 0)),
+                ],
+            );
+            renderer.drawPath(hud.path, hud.paint);
+        }
+
         // 11. Diegetic Brass Shutter Lever Button + Drawn DOT/DASH Legend Pips (Bottom Right)
         if (this.phase == PHASE_PLAYING || this.phase == PHASE_CHAPTER_CLEAR) {
             let bx = w * 0.88;
@@ -1501,7 +1582,7 @@ export class SignalmanGame extends Layout {
             this.drawRect(renderer, bx + 2.0, by + 59.0, 22.0, 6.0, Color.rgba(248, 212, 128, 210));
 
             if (this.shutterPressed) {
-                let dashPct = clamp(this.shutterHoldTime / 0.24, 0.0, 1.0);
+                let dashPct = clamp(this.shutterHoldTime / DASH_HOLD, 0.0, 1.0);
                 let ringCol = dashPct >= 1.0 ? Color.rgba(130, 250, 195, 245) : Color.rgba(255, 232, 148, 235);
                 this.drawCircle(renderer, bx, by, 54.0 + dashPct * 8.0, ringCol, true, 3.2);
             }

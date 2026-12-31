@@ -122,7 +122,9 @@
         <!-- Full-artboard interactive storm, volumetric Fresnel beam, vessels, and procedural audio engine -->
         <LayoutComponent width="1280" height="720" styleId="0:11" name="SignalmanCanvas" id="0:10">
             <LayoutComponentStyle layoutWidthScaleType="1" layoutHeightScaleType="1" widthUnitsValue="3" heightUnitsValue="3" name="Canvas Layout" id="0:11"/>
-            <ScriptedLayout scriptAssetId="0:80" name="SignalmanGame" id="0:12"/>
+            <ScriptedLayout scriptAssetId="0:80" name="SignalmanGame" id="0:12">
+                <FocusData id="0:220"/>
+            </ScriptedLayout>
         </LayoutComponent>
 
         <StateMachine name="State Machine 1" id="0:7">
@@ -132,7 +134,9 @@
                 <EntryState id="0:197">
                     <StateTransition stateToId="0:15" id="0:198"/>
                 </EntryState>
-                <AnimationState x="200" animationId="0:6" id="0:15"/>
+                <AnimationState x="200" animationId="0:6" id="0:15">
+                    <FocusActionTarget targetId="0:10"/>
+                </AnimationState>
             </StateMachineLayer>
         </StateMachine>
 
